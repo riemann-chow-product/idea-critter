@@ -174,11 +174,12 @@ button { cursor: pointer; }
   background: var(--mode-color);
   opacity: 0.55;
 }
-.mode-switch button[data-mode="idle"] { --mode-color: #8b7cf6; --mode-shadow: rgba(139, 124, 246, 0.32); }
-.mode-switch button[data-mode="walk"] { --mode-color: #3b82f6; --mode-shadow: rgba(59, 130, 246, 0.32); }
-.mode-switch button[data-mode="run"] { --mode-color: #ff6b4a; --mode-shadow: rgba(255, 107, 74, 0.34); }
-.mode-switch button[data-mode="swim"] { --mode-color: #20b6d5; --mode-shadow: rgba(32, 182, 213, 0.32); }
+.mode-switch button[data-scene="ground"] { --mode-color: #3b82f6; --mode-shadow: rgba(59, 130, 246, 0.32); }
+.mode-switch button[data-scene="air"] { --mode-color: #8b7cf6; --mode-shadow: rgba(139, 124, 246, 0.32); }
+.mode-switch button[data-scene="water"] { --mode-color: #20b6d5; --mode-shadow: rgba(32, 182, 213, 0.32); }
 .mode-switch button:hover { background: #f0f2f8; color: var(--mode-color); opacity: 1; }
+.mode-switch button:disabled { opacity: 0.34; cursor: not-allowed; background: transparent; }
+.mode-switch button:disabled:hover { background: transparent; }
 .mode-switch button.active {
   background: var(--mode-color);
   color: #fff;

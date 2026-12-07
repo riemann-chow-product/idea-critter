@@ -19,8 +19,8 @@
         createdAt: now - 1000 * 60 * 18, updatedAt: now - 1000 * 60 * 18
       },
       {
-        id: 'demo-2', title: '宠物随状态换动作和特效',
-        note: '散步、奔跑、游泳不只是速度不同，还能有对应的小特效。',
+        id: 'demo-2', title: '精灵自己在地面、空中、水里串门',
+        note: '不用手动选状态，它会在三个场景之间自己换，换伙伴时也会留在原地。',
         tags: ['视觉'], status: 'doing', priority: 'medium', demo: true,
         createdAt: now - 1000 * 60 * 60 * 5, updatedAt: now - 1000 * 60 * 30
       },
@@ -55,7 +55,13 @@
   }
 
   let ideas = loadIdeas();
-  let petState = { petId: 25, petName: '皮卡丘', spriteUrl: '', mode: 'walk' };
+  let petState = {
+    petId: 25,
+    petName: '皮卡丘',
+    spriteUrl: '',
+    scene: 'ground',
+    petAbilities: { ground: true, air: true, water: false, airStyle: 'hop' }
+  };
   let catalog = [];
   let filteredCatalog = [];
   let visibleCount = 48;
@@ -387,8 +393,15 @@
       window.applyPokemonSprite(chipSprite, url, petId, true);
     }
     $('chip-name').textContent = petState.petName || '未选择';
-    document.querySelectorAll('[data-mode]').forEach((button) => {
-      button.classList.toggle('active', button.dataset.mode === petState.mode);
+    const abilities = petState.petAbilities || { ground: true, air: true, water: false };
+    document.querySelectorAll('[data-scene]').forEach((button) => {
+      const scene = button.dataset.scene;
+      button.classList.toggle('active', scene === petState.scene);
+      const locked = abilities[scene] === false;
+      button.disabled = locked;
+      button.title = locked
+        ? (scene === 'water' ? '这只精灵不会游泳' : '这只精灵去不了这里')
+        : '';
     });
   }
 
@@ -396,18 +409,19 @@
     window.IdeaBridge.onState(applyPetState);
     window.IdeaBridge.getState().then(applyPetState);
 
-    document.querySelectorAll('[data-mode]').forEach((button) => {
+    const sceneTips = {
+      ground: '我在地面上溜达，灵感来了叫你。',
+      air: '飞起来啦，视野好一点。',
+      water: '下水了，边游边想。'
+    };
+
+    document.querySelectorAll('[data-scene]').forEach((button) => {
       button.addEventListener('click', () => {
-        const mode = button.dataset.mode;
-        window.IdeaBridge.setState({ mode }).then((state) => {
+        if (button.disabled) return;
+        const scene = button.dataset.scene;
+        window.IdeaBridge.setState({ scene }).then((state) => {
           applyPetState(state);
-          const tips = {
-            idle: '那我就在这里等你。',
-            walk: '散个步，灵感会自己找上门。',
-            run: '冲刺模式，今天要搞定什么？',
-            swim: '换到泳道，边游边想。'
-          };
-          speak(tips[mode] || '');
+          speak(sceneTips[scene] || '');
         });
       });
     });

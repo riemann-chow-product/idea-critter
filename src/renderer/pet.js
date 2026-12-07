@@ -24,7 +24,8 @@
     petName: '皮卡丘',
     spriteUrl: '',
     petTypes: ['electric'],
-    mode: 'walk'
+    scene: 'ground',
+    petAbilities: { ground: true, air: true, water: false, airStyle: 'hop' }
   };
   let bubbleTimer = null;
   let lastEffectAt = 0;
@@ -43,18 +44,23 @@
     return types.length ? types : ['normal'];
   }
 
+  function currentScene() {
+    return ['ground', 'air', 'water'].includes(state.scene) ? state.scene : 'ground';
+  }
+
   function effectDelay() {
-    if (state.mode === 'run') return 180;
-    if (state.mode === 'walk') return 650;
-    if (state.mode === 'swim') return 420;
-    return 2200;
+    const scene = currentScene();
+    if (scene === 'air') return 380;
+    if (scene === 'water') return 420;
+    return 650;
   }
 
   function spawnEffect() {
     const types = currentTypes();
     const type = types[Math.floor(Math.random() * types.length)];
-    const count = state.mode === 'run' ? 2 : 1;
-    const swimming = state.mode === 'swim';
+    const scene = currentScene();
+    const count = scene === 'air' ? 2 : 1;
+    const swimming = scene === 'water';
 
     for (let i = 0; i < count; i += 1) {
       const particle = document.createElement('span');
@@ -62,11 +68,11 @@
       particle.textContent = EFFECT_GLYPHS[type] || '✦';
       particle.style.left = Math.round(84 + (Math.random() - 0.5) * 48) + 'px';
       particle.style.top = Math.round((swimming ? 118 : 108) + (Math.random() - 0.5) * 28) + 'px';
-      particle.style.setProperty('--effect-dx', Math.round((Math.random() - 0.5) * 42 - (state.mode === 'run' ? 14 : 0)) + 'px');
+      particle.style.setProperty('--effect-dx', Math.round((Math.random() - 0.5) * 42 - (scene === 'air' ? 12 : 0)) + 'px');
       particle.style.setProperty('--effect-dy', '-' + Math.round(18 + Math.random() * 26) + 'px');
       particle.style.setProperty('--effect-rotate', Math.round(Math.random() * 120 - 60) + 'deg');
       particle.style.setProperty('--effect-duration',
-        (state.mode === 'run' ? 0.55 : state.mode === 'walk' ? 0.85 : swimming ? 1.1 : 1.4) + 's');
+        (scene === 'air' ? 0.65 : scene === 'water' ? 1.1 : 0.9) + 's');
       effects.appendChild(particle);
       setTimeout(() => particle.remove(), 1700);
     }
@@ -160,9 +166,11 @@
   function applyState(next) {
     if (!next) return;
     state = { ...state, ...next };
-    const mode = ['idle', 'walk', 'run', 'swim'].includes(state.mode) ? state.mode : 'walk';
-    stage.className = 'pet-stage mode-' + mode + ' type-' + currentTypes()[0];
+    const scene = currentScene();
+    const airStyle = (state.petAbilities && state.petAbilities.airStyle) || 'hop';
+    stage.className = 'pet-stage scene-' + scene + ' air-' + airStyle + ' type-' + currentTypes()[0];
     stage.dataset.type = currentTypes()[0];
+    stage.dataset.scene = scene;
     const url = state.spriteUrl || window.PokemonCatalog.spriteUrl(25);
     const petId = state.petId || 25;
     if (sprite.dataset.spriteKey !== 'pixel:' + petId) {

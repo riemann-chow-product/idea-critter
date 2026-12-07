@@ -7,7 +7,7 @@
     petName: '皮卡丘',
     spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
     petTypes: ['electric'],
-    mode: 'walk',
+    scene: 'ground',
     shortcut: 'CommandOrControl+Shift+I',
     x: null,
     y: null,
