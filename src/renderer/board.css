@@ -427,3 +427,20 @@ button { cursor: pointer; }
 .primary-btn:hover { background: #333b55; }
 .danger-btn { border-color: transparent; background: transparent; color: #dc5f5f; }
 .danger-btn:hover { background: #fff1f1; }
+
+.board-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 236, 168, 0.9), rgba(255, 236, 168, 0) 62%);
+}
+
+.board-flash.play { animation: board-flash 0.8s ease-out forwards; }
+
+@keyframes board-flash {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
+}
