@@ -273,6 +273,15 @@
     speak('接住啦！这个灵感我先帮你收好。');
   }
 
+  function addIdeaObject(idea) {
+    if (!idea || !idea.id) return;
+    if (ideas.some((item) => item.id === idea.id)) return;
+    ideas.unshift(idea);
+    saveIdeas();
+    renderBoard();
+    notify('快捷键灵感已收进「前期想法」');
+  }
+
   function openEditor(id, status) {
     editingId = id || null;
     newCardStatus = status || 'idea';
@@ -387,6 +396,7 @@
     });
 
     window.IdeaBridge.onPickerOpen(openPicker);
+    window.IdeaBridge.onIdeaAdd(addIdeaObject);
   }
 
   function renderGenFilters() {
@@ -465,10 +475,13 @@
   }
 
   function selectPokemon(pokemon) {
-    window.IdeaBridge.setState({
-      petId: pokemon.id,
-      petName: pokemon.cn,
-      spriteUrl: pokemon.sprite
+    window.PokemonCatalog.getTypes(pokemon.id, pokemon.name).then((types) => {
+      return window.IdeaBridge.setState({
+        petId: pokemon.id,
+        petName: pokemon.cn,
+        spriteUrl: pokemon.sprite,
+        petTypes: types
+      });
     }).then((state) => {
       applyPetState(state);
       closePicker();

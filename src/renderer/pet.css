@@ -79,6 +79,54 @@ html, body {
   transform: translate(-50%, 0) scale(1);
 }
 
+.effects {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.effect-particle {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--effect-color, #ffffff);
+  text-shadow: 0 0 8px var(--effect-glow, rgba(255, 255, 255, 0.7)), 0 1px 3px rgba(30, 30, 40, 0.4);
+  -webkit-text-stroke: 0.35px rgba(30, 30, 40, 0.22);
+  animation: effect-drift var(--effect-duration, 0.9s) ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.type-electric { --effect-color: #f2a900; --effect-glow: rgba(255, 214, 64, 0.95); }
+.type-fire { --effect-color: #ff7a45; --effect-glow: rgba(255, 122, 69, 0.8); }
+.type-water { --effect-color: #57b9f5; --effect-glow: rgba(87, 185, 245, 0.8); }
+.type-grass { --effect-color: #63c96a; --effect-glow: rgba(99, 201, 106, 0.75); }
+.type-poison { --effect-color: #b47be0; --effect-glow: rgba(180, 123, 224, 0.75); }
+.type-ice { --effect-color: #8de5f5; --effect-glow: rgba(141, 229, 245, 0.85); }
+.type-flying { --effect-color: #c7dcff; --effect-glow: rgba(199, 220, 255, 0.85); }
+.type-psychic { --effect-color: #ff8cc6; --effect-glow: rgba(255, 140, 198, 0.8); }
+.type-ghost { --effect-color: #a99ad9; --effect-glow: rgba(169, 154, 217, 0.8); }
+.type-rock { --effect-color: #c2a878; --effect-glow: rgba(194, 168, 120, 0.7); }
+.type-ground { --effect-color: #d8b27a; --effect-glow: rgba(216, 178, 122, 0.7); }
+.type-fighting { --effect-color: #ef6f6f; --effect-glow: rgba(239, 111, 111, 0.8); }
+.type-bug { --effect-color: #a7cf62; --effect-glow: rgba(167, 207, 98, 0.75); }
+.type-dragon { --effect-color: #8d7bf0; --effect-glow: rgba(141, 123, 240, 0.8); }
+.type-fairy { --effect-color: #ffabd7; --effect-glow: rgba(255, 171, 215, 0.8); }
+.type-steel { --effect-color: #b7c3d1; --effect-glow: rgba(183, 195, 209, 0.75); }
+.type-dark { --effect-color: #8b86a8; --effect-glow: rgba(139, 134, 168, 0.75); }
+.type-normal { --effect-color: #f0f0f0; --effect-glow: rgba(240, 240, 240, 0.7); }
+
+.mode-run .effect-particle { font-size: 16px; }
+.mode-swim .effect-particle { --effect-duration: 1.15s; }
+
+@keyframes effect-drift {
+  0% { transform: translate(0, 0) scale(0.6) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--effect-dx, -20px), var(--effect-dy, -26px)) scale(1.25) rotate(var(--effect-rotate, 40deg)); opacity: 0; }
+}
+
 .water {
   position: absolute;
   left: 2px;
