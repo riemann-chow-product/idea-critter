@@ -81,8 +81,9 @@
     stage.className = 'pet-stage mode-' + mode + ' type-' + currentTypes()[0];
     stage.dataset.type = currentTypes()[0];
     const url = state.spriteUrl || window.PokemonCatalog.spriteUrl(25);
-    if (sprite.dataset.spriteKey !== url) {
-      window.applyPokemonSprite(sprite, url, state.petId || 25);
+    const petId = state.petId || 25;
+    if (sprite.dataset.spriteKey !== 'pixel:' + petId) {
+      window.applyPokemonSprite(sprite, url, petId);
     }
   }
 

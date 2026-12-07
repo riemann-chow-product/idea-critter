@@ -341,19 +341,36 @@
           createdAt: now
         }, payload));
       }
+      const wasEditing = Boolean(editingId);
       saveIdeas();
       renderBoard();
       closeEditor();
-      notify(editingId ? '卡片已更新' : '新卡片已创建');
+      notify(wasEditing ? '卡片已更新' : '新卡片已创建');
     });
   }
 
   function applyPetState(next) {
     if (!next) return;
     petState = { ...petState, ...next };
+    const versionBadge = $('app-version');
+    if (versionBadge && petState.appVersion) {
+      versionBadge.textContent = 'v' + petState.appVersion;
+    }
+    const footerHint = $('footer-hint');
+    if (footerHint && petState.shortcutActive === false) {
+      footerHint.textContent = '一键收灵感快捷键被其他软件占用 · 可从托盘菜单打开 · 数据只保存在这台 Mac';
+    }
     const url = petState.spriteUrl || window.PokemonCatalog.spriteUrl(25);
-    window.applyPokemonSprite($('brand-sprite'), url, petState.petId || 25, true);
-    window.applyPokemonSprite($('chip-sprite'), url, petState.petId || 25, true);
+    const petId = petState.petId || 25;
+    const spriteKey = 'art:' + petId;
+    const brandSprite = $('brand-sprite');
+    const chipSprite = $('chip-sprite');
+    if (brandSprite.dataset.spriteKey !== spriteKey) {
+      window.applyPokemonSprite(brandSprite, url, petId, true);
+    }
+    if (chipSprite.dataset.spriteKey !== spriteKey) {
+      window.applyPokemonSprite(chipSprite, url, petId, true);
+    }
     $('chip-name').textContent = petState.petName || '未选择';
     document.querySelectorAll('[data-mode]').forEach((button) => {
       button.classList.toggle('active', button.dataset.mode === petState.mode);

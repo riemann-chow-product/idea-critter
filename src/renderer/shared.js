@@ -14,6 +14,9 @@
     pendingIdeas: []
   };
 
+  // 纯浏览器预览（无 Electron）时的兜底版本号；Electron 下由主进程注入 package.json 里的真实版本
+  const BROWSER_PREVIEW_VERSION = '0.0.2';
+
   function readLocalState() {
     try {
       return { ...DEFAULT_STATE, ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
@@ -38,7 +41,7 @@
     hasElectron,
     getState() {
       if (hasElectron) return window.electronAPI.getState();
-      return Promise.resolve({ ...localState });
+      return Promise.resolve({ ...localState, appVersion: BROWSER_PREVIEW_VERSION });
     },
     setState(patch) {
       if (hasElectron) return window.electronAPI.setState(patch);

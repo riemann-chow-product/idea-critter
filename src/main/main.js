@@ -38,7 +38,9 @@ let dirty = false;
 let saveTimer = null;
 let watchdogTimer = null;
 let boardReady = false;
+let pendingPickerOpen = false;
 let isQuitting = false;
+let shortcutActive = false;
 
 function settingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -138,6 +140,10 @@ function createBoardWindow() {
 
   boardWindow.webContents.on('did-finish-load', () => {
     boardReady = true;
+    if (pendingPickerOpen) {
+      pendingPickerOpen = false;
+      boardWindow.webContents.send('picker:open');
+    }
     flushPendingIdeas();
   });
 
@@ -199,20 +205,64 @@ function showQuickCapture() {
 
 function registerShortcut(shortcut) {
   const target = shortcut || DEFAULT_SHORTCUT;
-  globalShortcut.unregisterAll();
+  if (settings.shortcut === target && globalShortcut.isRegistered(target)) {
+    shortcutActive = true;
+    return true;
+  }
+
+  // 先注册新键，成功后再释放旧键：新键被占用时旧键仍然可用，不会两头落空
+  const previous = settings.shortcut && settings.shortcut !== target ? settings.shortcut : null;
   const ok = globalShortcut.register(target, showQuickCapture);
   if (!ok) {
     console.warn('[IdeaCritter] Failed to register shortcut:', target);
+    if (previous && !globalShortcut.isRegistered(previous)) {
+      globalShortcut.register(previous, showQuickCapture);
+    }
+    shortcutActive = previous ? globalShortcut.isRegistered(previous) : false;
     return false;
   }
+
+  if (previous) globalShortcut.unregister(previous);
   settings.shortcut = target;
+  shortcutActive = true;
   return true;
+}
+
+function formatShortcut(accelerator) {
+  const source = String(accelerator || DEFAULT_SHORTCUT);
+  if (process.platform !== 'darwin') {
+    return source.replace('CommandOrControl', 'Ctrl').replace('Command', 'Ctrl');
+  }
+  const glyphs = {
+    CommandOrControl: '⌘',
+    Command: '⌘',
+    Cmd: '⌘',
+    Super: '⌘',
+    Control: '⌃',
+    Ctrl: '⌃',
+    Alt: '⌥',
+    Option: '⌥',
+    Shift: '⇧'
+  };
+  return source
+    .split('+')
+    .map((part) => glyphs[part] || part.toUpperCase())
+    .join('');
 }
 
 function showBoard() {
   if (!boardWindow || boardWindow.isDestroyed()) createBoardWindow();
   if (boardWindow.isVisible()) boardWindow.focus();
   else boardWindow.show();
+}
+
+function requestPickerOpen() {
+  if (boardReady && boardWindow && !boardWindow.isDestroyed()) {
+    boardWindow.webContents.send('picker:open');
+  } else {
+    pendingPickerOpen = true;
+  }
+  showBoard();
 }
 
 function quitApp() {
@@ -235,12 +285,16 @@ function ensurePetVisible() {
   petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 }
 
+function publicState() {
+  return { ...settings, appVersion: app.getVersion(), shortcutActive };
+}
+
 function broadcastState() {
   if (petWindow && !petWindow.isDestroyed()) {
-    petWindow.webContents.send('app:state', settings);
+    petWindow.webContents.send('app:state', publicState());
   }
   if (boardWindow && !boardWindow.isDestroyed()) {
-    boardWindow.webContents.send('app:state', settings);
+    boardWindow.webContents.send('app:state', publicState());
   }
   if (tray) tray.setContextMenu(buildTrayMenu());
 }
@@ -262,8 +316,12 @@ function setMode(mode) {
 
 function buildTrayMenu() {
   const modeLabel = { idle: '原地待命', walk: '散步', run: '奔跑', swim: '游泳' }[settings.mode] || '散步';
+  const shortcutLabel = formatShortcut(settings.shortcut);
   return Menu.buildFromTemplate([
-    { label: '一键收灵感（' + (settings.shortcut || DEFAULT_SHORTCUT) + '）', click: showQuickCapture },
+    {
+      label: shortcutActive ? `一键收灵感（${shortcutLabel}）` : '一键收灵感（快捷键被占用，点这里打开）',
+      click: showQuickCapture
+    },
     { label: '打开 IdeaCritter 面板', click: showBoard },
     { type: 'separator' },
     { label: `当前伙伴：${settings.petName || '未选择'}`, enabled: false },
@@ -277,7 +335,7 @@ function buildTrayMenu() {
         { label: '游泳', type: 'radio', checked: settings.mode === 'swim', click: () => setMode('swim') }
       ]
     },
-    { label: '换一只宠物', click: () => { showBoard(); boardWindow.webContents.send('picker:open'); } },
+    { label: '换一只宠物', click: requestPickerOpen },
     { label: '显示 / 复位桌面宠物', click: () => {
       ensurePetVisible();
       if (!petWindow || petWindow.isDestroyed()) return;
@@ -390,10 +448,10 @@ function deliverIdea(idea) {
 }
 
 function registerIpc() {
-  ipcMain.handle('app:get-state', () => settings);
+  ipcMain.handle('app:get-state', () => publicState());
 
   ipcMain.handle('app:set-state', (_event, patch) => {
-    if (!patch || typeof patch !== 'object') return settings;
+    if (!patch || typeof patch !== 'object') return publicState();
     const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes', 'mode'];
     allowed.forEach((key) => {
       if (patch[key] !== undefined) settings[key] = patch[key];
@@ -409,7 +467,7 @@ function registerIpc() {
       saveSettings();
       broadcastState();
     }
-    return settings;
+    return publicState();
   });
 
   ipcMain.on('idea:quick-add', (_event, payload) => deliverIdea(makeIdea(payload)));
@@ -430,10 +488,7 @@ function registerIpc() {
 
   ipcMain.on('board:show', showBoard);
   ipcMain.on('board:hide', () => boardWindow && boardWindow.hide());
-  ipcMain.on('picker:open', () => {
-    showBoard();
-    boardWindow.webContents.send('picker:open');
-  });
+  ipcMain.on('picker:open', requestPickerOpen);
   ipcMain.on('app:quit', quitApp);
 }
 
