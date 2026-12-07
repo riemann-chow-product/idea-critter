@@ -1,6 +1,6 @@
 {
   "name": "idea-critter",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "description": "A macOS desktop companion that turns fleeting ideas into shipped things.",
   "main": "src/main/main.js",
@@ -18,10 +18,13 @@
     "productName": "IdeaCritter",
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "mac": {
-      "category": "public.app-category.productivity"
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": null
     }
   }
 }

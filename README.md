@@ -1,54 +1,63 @@
 # IdeaCritter
 
-桌面上的小精灵，帮你把一闪而过的想法养成真正落地的东西。
+[中文文档](./README.zh-CN.md)
 
-这是 v0.1 初版，基于 Electron，面向 macOS。
+A tiny desktop companion that turns fleeting thoughts into things that actually ship.
 
-## 已实现
+> Current version: **v0.0.1** · Built with Electron for macOS · [Download the latest release](https://github.com/riemann-chow-product/idea-critter/releases/latest)
 
-- **桌面宠物**：透明悬浮窗，可拖拽、点击打开面板，支持待命 / 散步 / 奔跑 / 游泳四种状态；宠物会在桌面边缘自动折返，游泳时会切到屏幕下方并出现水波。
-- **宝可梦图鉴选择器**：可按世代筛选、按中文名 / 英文名 / 全国图鉴编号搜索，选择后即时更换桌面伙伴。图鉴数据来自 PokeAPI，网络不可用时退回第一世代列表并用内置像素图占位。
-- **灵感看板**：前期想法 / 执行中 / 已落地三栏，支持卡片拖拽换栏、拖拽排序、快速捕获 `#标签`、编辑备注 / 优先级 / 状态、删除、清空示例。
-- **轻量联动**：新增或移动卡片时，桌面宠物会冒出提示气泡；面板里可以直接切换宠物状态。
-- **本地保存**：卡片保存在应用本地存储，宠物与状态设置保存在 `settings.json`，不上传云端。
+## Features
 
-## 本地运行
+- **Desktop pet** — A transparent, always-on-top companion you can drag around. Click it to open the panel. It can idle, walk, run, and swim; swimming drops it to the bottom of the screen with a small water effect.
+- **Pokémon picker** — Browse the full Pokédex from PokeAPI, filter by generation, and search by English name or National Pokédex number. The first 151 also have Chinese names. Choose a partner and it appears on your desktop immediately.
+- **Idea board** — Three columns: **Backlog**, **In Progress**, and **Shipped**. Drag cards between columns or reorder them inside a column. Capture ideas with `#tags`, edit notes, set priority, and clear the demo cards.
+- **Pet & board linkage** — Adding or moving a card makes the pet say something. You can also change its movement mode directly from the panel.
+- **Local-first storage** — Cards live in the app's local storage; pet settings live in `settings.json`. Nothing is uploaded.
+
+## Getting started
 
 ```bash
 npm install
 npm start
 ```
 
-开发调试模式：
+Development mode with DevTools:
 
 ```bash
 npm run dev
 ```
 
-打包 macOS 应用：
+Build a macOS app:
 
 ```bash
 npm run dist:mac
 ```
 
-打包产物会输出到 `dist/`。
+Build output goes to `dist/`.
 
-## 使用提示
+## How to use
 
-- 点击桌面宠物：打开 IdeaCritter 面板。
-- 拖动桌面宠物：把它放到你喜欢的屏幕位置。
-- 顶部输入框：回车或点击「收进想法池」，支持写 `#标签`。
-- 拖动卡片：在三栏之间推进状态，也可以在栏内排序。
-- 点击卡片：编辑标题、备注、标签、优先级和状态。
-- 点击右上角宠物卡片：打开全国图鉴，换一只伙伴。
-- 菜单栏托盘图标：打开面板、切换宠物状态、换宠物、复位位置、退出。
+- Click the pet: open the IdeaCritter panel.
+- Drag the pet: move it anywhere on screen.
+- Top input: press Enter or click **Capture idea**; use `#tag` to add tags.
+- Drag a card: move it between the three stages or reorder it.
+- Click a card: edit its title, note, tags, priority, and status.
+- Click the pet chip in the top-right: open the Pokédex and change partners.
+- Menu bar tray icon: open the panel, change pet mode, change partner, reset position, or quit.
 
-## 目录结构
+If macOS says the app is from an unidentified developer, right-click the app and choose **Open** the first time.
+
+## Project structure
 
 ```text
-src/main/        Electron 主进程与 preload
-src/renderer/    看板窗口与宠物窗口的 HTML / CSS / JS
+src/main/        Electron main process and preload
+src/renderer/    Board window and pet window (HTML / CSS / JS)
+assets/          App icon and ICNS bundle
 ```
+
+## Notes
+
+The Pokédex list comes from PokeAPI and needs network access on first load. When offline, IdeaCritter falls back to the first generation and uses a built-in pixel placeholder if sprites cannot be fetched.
 
 ## License
 
