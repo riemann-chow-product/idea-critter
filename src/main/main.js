@@ -1,33 +1,44 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 const isDev = process.argv.includes('--dev');
 const PET_W = 168;
 const PET_H = 176;
+const QUICK_W = 560;
+const QUICK_H = 96;
+const DEFAULT_SHORTCUT = 'CommandOrControl+Shift+I';
 const ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAfElEQVR42mNgGAWjAAf4f9n+Pzqmp/5RB4w6YPA64NFqpf+EMFUcQIxFpOKh5QBqOoSqpSG5eOg5gJqWUy0bgrCamgEYkyo36gCKHPAuLg6OiYlrXOpp4gBsPqa6AwZVLhiyZcHQLIqp5QiaNNHpZjkljqBbh4UuFg9bAADy0QQf+KxNzAAAAABJRU5ErkJggg==';
 const ICON = nativeImage.createFromDataURL(ICON_DATA_URL);
 const PRELOAD = path.join(__dirname, 'preload.js');
 const PET_HTML = path.join(__dirname, '..', 'renderer', 'pet.html');
 const BOARD_HTML = path.join(__dirname, '..', 'renderer', 'index.html');
+const QUICK_HTML = path.join(__dirname, '..', 'renderer', 'quick.html');
 
 const DEFAULT_STATE = {
   petId: 25,
   petName: '皮卡丘',
   spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
+  petTypes: ['electric'],
   mode: 'walk',
+  shortcut: DEFAULT_SHORTCUT,
   x: null,
-  y: null
+  y: null,
+  pendingIdeas: []
 };
 
 let settings = { ...DEFAULT_STATE };
 let petWindow = null;
 let boardWindow = null;
+let quickWindow = null;
 let tray = null;
 let direction = 1;
 let idleUntil = 0;
 let dirty = false;
 let saveTimer = null;
+let watchdogTimer = null;
+let boardReady = false;
+let isQuitting = false;
 
 function settingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -36,10 +47,14 @@ function settingsPath() {
 function loadSettings() {
   try {
     const raw = fs.readFileSync(settingsPath(), 'utf8');
-    settings = { ...DEFAULT_STATE, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    settings = { ...DEFAULT_STATE, ...parsed };
   } catch (_) {
     settings = { ...DEFAULT_STATE };
   }
+  if (!Array.isArray(settings.petTypes)) settings.petTypes = ['normal'];
+  if (!Array.isArray(settings.pendingIdeas)) settings.pendingIdeas = [];
+  if (!settings.shortcut) settings.shortcut = DEFAULT_SHORTCUT;
 }
 
 function saveSettings() {
@@ -86,16 +101,20 @@ function createPetWindow() {
     }
   });
 
-  petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  petWindow.setAlwaysOnTop(true, 'screen-saver');
+  petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   petWindow.loadFile(PET_HTML);
+  petWindow.show();
   if (isDev) petWindow.webContents.openDevTools({ mode: 'detach' });
 
   petWindow.on('closed', () => {
     petWindow = null;
+    if (!isQuitting) setTimeout(ensurePetVisible, 300);
   });
 }
 
 function createBoardWindow() {
+  boardReady = false;
   boardWindow = new BrowserWindow({
     width: 1240,
     height: 820,
@@ -117,6 +136,11 @@ function createBoardWindow() {
   boardWindow.loadFile(BOARD_HTML);
   if (isDev) boardWindow.webContents.openDevTools({ mode: 'detach' });
 
+  boardWindow.webContents.on('did-finish-load', () => {
+    boardReady = true;
+    flushPendingIdeas();
+  });
+
   boardWindow.on('close', (event) => {
     event.preventDefault();
     boardWindow.hide();
@@ -124,13 +148,81 @@ function createBoardWindow() {
 
   boardWindow.on('closed', () => {
     boardWindow = null;
+    boardReady = false;
   });
+}
+
+function createQuickWindow() {
+  quickWindow = new BrowserWindow({
+    width: QUICK_W,
+    height: QUICK_H,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    icon: ICON,
+    webPreferences: {
+      preload: PRELOAD,
+      nodeIntegration: false,
+      contextIsolation: true,
+      devTools: isDev
+    }
+  });
+
+  quickWindow.setAlwaysOnTop(true, 'screen-saver');
+  quickWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  quickWindow.loadFile(QUICK_HTML);
+
+  quickWindow.on('blur', () => quickWindow && quickWindow.hide());
+  quickWindow.on('closed', () => { quickWindow = null; });
+}
+
+function showQuickCapture() {
+  ensurePetVisible();
+  if (!quickWindow || quickWindow.isDestroyed()) createQuickWindow();
+  const display = screen.getDisplayMatching({ x: settings.x || 0, y: settings.y || 0, width: PET_W, height: PET_H });
+  const work = display.workArea;
+  const x = Math.round(work.x + (work.width - QUICK_W) / 2);
+  const y = Math.round(work.y + Math.max(72, work.height * 0.18));
+  quickWindow.setPosition(x, y);
+  quickWindow.show();
+  quickWindow.focus();
+  quickWindow.webContents.send('quick:focus');
+}
+
+function registerShortcut(shortcut) {
+  const target = shortcut || DEFAULT_SHORTCUT;
+  globalShortcut.unregisterAll();
+  const ok = globalShortcut.register(target, showQuickCapture);
+  if (!ok) {
+    console.warn('[IdeaCritter] Failed to register shortcut:', target);
+    return false;
+  }
+  settings.shortcut = target;
+  return true;
 }
 
 function showBoard() {
   if (!boardWindow || boardWindow.isDestroyed()) createBoardWindow();
   if (boardWindow.isVisible()) boardWindow.focus();
   else boardWindow.show();
+}
+
+function ensurePetVisible() {
+  if (isQuitting) return;
+  if (!petWindow || petWindow.isDestroyed()) {
+    createPetWindow();
+    return;
+  }
+  if (!petWindow.isVisible()) petWindow.show();
+  petWindow.setAlwaysOnTop(true, 'screen-saver');
+  petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 }
 
 function broadcastState() {
@@ -161,9 +253,11 @@ function setMode(mode) {
 function buildTrayMenu() {
   const modeLabel = { idle: '原地待命', walk: '散步', run: '奔跑', swim: '游泳' }[settings.mode] || '散步';
   return Menu.buildFromTemplate([
+    { label: '一键收灵感（' + (settings.shortcut || DEFAULT_SHORTCUT) + '）', click: showQuickCapture },
     { label: '打开 IdeaCritter 面板', click: showBoard },
     { type: 'separator' },
     { label: `当前伙伴：${settings.petName || '未选择'}`, enabled: false },
+    { label: '宠物常驻桌面 · 已开启', enabled: false },
     {
       label: `宠物状态：${modeLabel}`,
       submenu: [
@@ -174,7 +268,8 @@ function buildTrayMenu() {
       ]
     },
     { label: '换一只宠物', click: () => { showBoard(); boardWindow.webContents.send('picker:open'); } },
-    { label: '回到右下角', click: () => {
+    { label: '显示 / 复位桌面宠物', click: () => {
+      ensurePetVisible();
       if (!petWindow || petWindow.isDestroyed()) return;
       const display = screen.getDisplayMatching(petWindow.getBounds());
       const work = display.workArea;
@@ -238,21 +333,78 @@ function startMovementLoop() {
   }, 33);
 }
 
+function startPetWatchdog() {
+  watchdogTimer = setInterval(() => {
+    ensurePetVisible();
+    if (petWindow && !petWindow.isDestroyed()) {
+      const [x, y] = petWindow.getPosition();
+      const next = clampPetPosition(x, y);
+      if (next.x !== x || next.y !== y) petWindow.setPosition(next.x, next.y);
+    }
+  }, 1500);
+}
+
+function makeIdea(payload) {
+  const title = String((payload && payload.title) || '').trim();
+  if (!title) return null;
+  const now = Date.now();
+  return {
+    id: 'idea-' + now + '-' + Math.random().toString(36).slice(2, 7),
+    title,
+    note: '',
+    tags: Array.isArray(payload.tags) ? payload.tags.slice(0, 6) : [],
+    status: 'idea',
+    priority: 'medium',
+    demo: false,
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+function flushPendingIdeas() {
+  if (!boardReady || !boardWindow || boardWindow.isDestroyed() || !settings.pendingIdeas.length) return;
+  const queue = settings.pendingIdeas.slice();
+  settings.pendingIdeas = [];
+  saveSettings();
+  queue.forEach((idea) => boardWindow.webContents.send('idea:add', idea));
+}
+
+function deliverIdea(idea) {
+  if (!idea) return;
+  settings.pendingIdeas.push(idea);
+  saveSettings();
+  flushPendingIdeas();
+  if (petWindow && !petWindow.isDestroyed()) {
+    petWindow.webContents.send('pet:bubble', '接住啦！这个灵感我先帮你收好。');
+  }
+}
+
 function registerIpc() {
   ipcMain.handle('app:get-state', () => settings);
 
   ipcMain.handle('app:set-state', (_event, patch) => {
     if (!patch || typeof patch !== 'object') return settings;
-    const allowed = ['petId', 'petName', 'spriteUrl', 'mode'];
+    const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes', 'mode'];
     allowed.forEach((key) => {
       if (patch[key] !== undefined) settings[key] = patch[key];
     });
+    if (!Array.isArray(settings.petTypes)) settings.petTypes = ['normal'];
+
+    if (patch.shortcut && patch.shortcut !== settings.shortcut) {
+      registerShortcut(patch.shortcut);
+    }
+
     if (patch.mode) setMode(patch.mode);
     else {
       saveSettings();
       broadcastState();
     }
     return settings;
+  });
+
+  ipcMain.on('idea:quick-add', (_event, payload) => deliverIdea(makeIdea(payload)));
+  ipcMain.on('quick:hide', () => {
+    if (quickWindow && !quickWindow.isDestroyed()) quickWindow.hide();
   });
 
   ipcMain.on('pet:drag', (_event, dx, dy) => {
@@ -278,22 +430,36 @@ function registerIpc() {
 app.whenReady().then(() => {
   loadSettings();
   registerIpc();
+  registerShortcut(settings.shortcut);
   createTray();
   createPetWindow();
   createBoardWindow();
+  createQuickWindow();
   startMovementLoop();
+  startPetWatchdog();
   saveTimer = setInterval(() => {
     if (dirty) saveSettings();
   }, 4000);
 
-  app.on('activate', () => showBoard());
+  screen.on('display-added', ensurePetVisible);
+  screen.on('display-removed', ensurePetVisible);
+  screen.on('display-metrics-changed', ensurePetVisible);
+
+  app.on('activate', () => {
+    ensurePetVisible();
+    showBoard();
+  });
 });
 
 app.on('window-all-closed', (event) => {
   event.preventDefault();
+  ensurePetVisible();
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  globalShortcut.unregisterAll();
   if (saveTimer) clearInterval(saveTimer);
+  if (watchdogTimer) clearInterval(watchdogTimer);
   if (dirty) saveSettings();
 });

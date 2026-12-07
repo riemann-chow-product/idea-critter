@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 560px;
+  height: 96px;
+  overflow: hidden;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.quick-shell {
+  position: relative;
+  height: 66px;
+  margin: 8px;
+  padding: 0 10px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(210, 216, 232, 0.9);
+  box-shadow: 0 18px 48px rgba(24, 30, 48, 0.24), 0 2px 8px rgba(24, 30, 48, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.quick-mark {
+  color: #e8a516;
+  font-size: 18px;
+  line-height: 1;
+}
+
+#quick-text {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #22283b;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#quick-text::placeholder { color: #a4aabc; font-weight: 500; }
+
+#quick-save {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: #22283b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#quick-save:hover { background: #333b55; }
+
+.quick-hint {
+  position: absolute;
+  left: 18px;
+  bottom: -15px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 9px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}

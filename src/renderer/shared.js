@@ -6,9 +6,12 @@
     petId: 25,
     petName: '皮卡丘',
     spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
+    petTypes: ['electric'],
     mode: 'walk',
+    shortcut: 'CommandOrControl+Shift+I',
     x: null,
-    y: null
+    y: null,
+    pendingIdeas: []
   };
 
   function readLocalState() {
@@ -24,6 +27,8 @@
   const localStateListeners = [];
   const localBubbleListeners = [];
   const localPickerListeners = [];
+  const localIdeaListeners = [];
+  const localQuickFocusListeners = [];
 
   function emitLocalState() {
     localStateListeners.forEach((fn) => fn({ ...localState }));
@@ -41,6 +46,33 @@
       localStorage.setItem(STATE_KEY, JSON.stringify(localState));
       emitLocalState();
       return Promise.resolve({ ...localState });
+    },
+    captureIdea(payload) {
+      if (hasElectron) {
+        window.electronAPI.captureIdea(payload);
+      } else {
+        localIdeaListeners.forEach((fn) => fn(payload));
+      }
+    },
+    hideQuick() {
+      if (hasElectron) window.electronAPI.hideQuick();
+    },
+    onIdeaAdd(callback) {
+      if (hasElectron) return window.electronAPI.onIdeaAdd(callback);
+      localIdeaListeners.push(callback);
+      return () => {
+        const index = localIdeaListeners.indexOf(callback);
+        if (index >= 0) localIdeaListeners.splice(index, 1);
+      };
+    },
+    onQuickFocus(callback) {
+      if (hasElectron) return window.electronAPI.onQuickFocus(callback);
+      localQuickFocusListeners.push(callback);
+      callback();
+      return () => {
+        const index = localQuickFocusListeners.indexOf(callback);
+        if (index >= 0) localQuickFocusListeners.splice(index, 1);
+      };
     },
     onState(callback) {
       if (hasElectron) return window.electronAPI.onState(callback);
@@ -207,11 +239,59 @@
     });
   }
 
+  const TYPE_HINTS = {
+    1: ['grass', 'poison'], 2: ['grass', 'poison'], 3: ['grass', 'poison'],
+    4: ['fire'], 5: ['fire'], 6: ['fire', 'flying'],
+    7: ['water'], 8: ['water'], 9: ['water'],
+    25: ['electric'], 26: ['electric'], 100: ['electric'], 101: ['electric'], 125: ['electric'], 145: ['electric', 'flying'], 135: ['electric'],
+    37: ['fire'], 38: ['fire'], 58: ['fire'], 59: ['fire'], 126: ['fire'], 134: ['water'], 136: ['fire'], 146: ['fire', 'flying'],
+    129: ['water'], 130: ['water', 'flying'], 131: ['water', 'ice'], 144: ['ice', 'flying'],
+    92: ['ghost', 'poison'], 93: ['ghost', 'poison'], 94: ['ghost', 'poison'],
+    63: ['psychic'], 64: ['psychic'], 65: ['psychic'], 96: ['psychic'], 97: ['psychic'], 150: ['psychic'], 151: ['psychic'],
+    74: ['rock', 'ground'], 75: ['rock', 'ground'], 76: ['rock', 'ground'], 95: ['rock', 'ground'],
+    133: ['normal']
+  };
+
+  function fallbackTypes(id, name) {
+    if (TYPE_HINTS[id]) return TYPE_HINTS[id];
+    const n = String(name || '').toLowerCase();
+    if (/pika|raichu|electr|volt|zap|jolteon/.test(n)) return ['electric'];
+    if (/char|flare|fire|molt|arcanine|growlithe/.test(n)) return ['fire'];
+    if (/squirt|blasto|vapore|water|lapras|psyduck|seel|dewgong/.test(n)) return ['water'];
+    if (/bulba|ivys|venus|grass|leaf|oddish|gloom|vileplume|bellsprout/.test(n)) return ['grass', 'poison'];
+    if (/gast|haunt|gengar|ghost|shuppet|banette/.test(n)) return ['ghost', 'poison'];
+    if (/abra|kadabra|alakazam|mew|drowzee|hypno|psy/.test(n)) return ['psychic'];
+    if (/geod|gravel|golem|onix|rock|rhyhorn|rhydon/.test(n)) return ['rock', 'ground'];
+    if (/artic|ice|glaceon|cryogonal/.test(n)) return ['ice', 'flying'];
+    if (/drat|dragon|dragonite|aerodactyl/.test(n)) return ['dragon', 'flying'];
+    return ['normal'];
+  }
+
+  const typeCache = new Map();
+
+  function getTypes(id, name) {
+    const key = Number(id) || 25;
+    if (typeCache.has(key)) return typeCache.get(key);
+    const promise = fetch('https://pokeapi.co/api/v2/pokemon/' + key)
+      .then((response) => {
+        if (!response.ok) throw new Error('PokeAPI unavailable');
+        return response.json();
+      })
+      .then((data) => {
+        const types = (data.types || []).map((item) => item.type.name).slice(0, 2);
+        return types.length ? types : fallbackTypes(key, name);
+      })
+      .catch(() => fallbackTypes(key, name));
+    typeCache.set(key, promise);
+    return promise;
+  }
+
   window.PokemonCatalog = {
     loadAll,
     filter: filterPokemon,
     generationOf,
     spriteUrl,
+    getTypes,
     fallback: FALLBACK,
     cnNames: CN_NAMES
   };
