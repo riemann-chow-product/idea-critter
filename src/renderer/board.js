@@ -564,6 +564,7 @@
   }
 
   function selectPokemon(pokemon) {
+    const sceneBefore = petState.scene;
     window.PokemonCatalog.getTypes(pokemon.id, pokemon.name).then((types) => {
       return window.IdeaBridge.setState({
         petId: pokemon.id,
@@ -575,7 +576,13 @@
       applyPetState(state);
       closePicker();
       notify(pokemon.cn + ' 成了你的新伙伴');
-      speak('我是' + pokemon.cn + '，接下来的灵感一起搞定！');
+      // 场景会尽量保持；新伙伴去不了原地时（比如电系换到水里）退回地面
+      if (state.scene !== sceneBefore) {
+        const where = { ground: '地面', air: '空中', water: '水里' }[sceneBefore] || '原地';
+        speak(pokemon.cn + '去不了' + where + '，先回地面啦。');
+      } else {
+        speak('我是' + pokemon.cn + '，接下来的灵感一起搞定！');
+      }
     });
   }
 
