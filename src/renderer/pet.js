@@ -87,7 +87,7 @@
   }, 90);
 
   const MOVE_TIERS = {
-    mini: { count: 6, spread: 34, duration: 0.5, ring: false, flash: false, shake: false },
+    mini: { count: 10, spread: 46, duration: 0.7, ring: false, flash: 'soft', shake: false },
     normal: { count: 14, spread: 52, duration: 0.8, ring: true, flash: false, shake: true },
     ultimate: { count: 26, spread: 70, duration: 1.2, ring: true, flash: true, shake: true }
   };
@@ -113,16 +113,18 @@
     const conf = MOVE_TIERS[tier] || MOVE_TIERS.mini;
     for (let i = 0; i < conf.count; i += 1) {
       const particle = document.createElement('span');
-      const angle = (Math.PI * 2 * i) / conf.count + (Math.random() - 0.5) * 0.5;
-      const radius = conf.spread * (0.6 + Math.random() * 0.6);
+      const angle = (Math.PI * 2 * i) / conf.count + (Math.random() - 0.5) * 0.42;
+      // 从身体边缘起飞，而不是从脸中间炸开，这样精灵本身始终看得见
+      const startRadius = 30 + Math.random() * 10;
+      const travel = conf.spread * (0.75 + Math.random() * 0.55);
       particle.className = 'effect-particle burst type-' + type;
       particle.textContent = EFFECT_GLYPHS[type] || '✦';
-      particle.style.left = Math.round(84 + (Math.random() - 0.5) * 18) + 'px';
-      particle.style.top = Math.round(100 + (Math.random() - 0.5) * 18) + 'px';
-      particle.style.setProperty('--burst-dx', Math.round(Math.cos(angle) * radius) + 'px');
-      particle.style.setProperty('--burst-dy', Math.round(Math.sin(angle) * radius) + 'px');
-      particle.style.setProperty('--burst-duration', (conf.duration * (0.8 + Math.random() * 0.5)).toFixed(2) + 's');
-      particle.style.animationDelay = Math.round(Math.random() * conf.duration * 260) + 'ms';
+      particle.style.left = Math.round(84 + Math.cos(angle) * startRadius) + 'px';
+      particle.style.top = Math.round(100 + Math.sin(angle) * startRadius) + 'px';
+      particle.style.setProperty('--burst-dx', Math.round(Math.cos(angle) * travel) + 'px');
+      particle.style.setProperty('--burst-dy', Math.round(Math.sin(angle) * travel) + 'px');
+      particle.style.setProperty('--burst-duration', (conf.duration * (0.85 + Math.random() * 0.4)).toFixed(2) + 's');
+      particle.style.animationDelay = Math.round(Math.random() * conf.duration * 180) + 'ms';
       effects.appendChild(particle);
       setTimeout(() => particle.remove(), conf.duration * 1600 + 700);
     }
@@ -148,10 +150,10 @@
     }
     if (conf.flash) {
       clearTimeout(flashTimer);
-      moveFlash.className = 'move-flash type-' + type;
+      moveFlash.className = 'move-flash type-' + type + (conf.flash === 'soft' ? ' soft' : '');
       void moveFlash.offsetWidth;
       moveFlash.classList.add('play');
-      flashTimer = setTimeout(() => moveFlash.classList.remove('play'), 720);
+      flashTimer = setTimeout(() => moveFlash.classList.remove('play'), conf.flash === 'soft' ? 520 : 720);
     }
     if (conf.shake) {
       stage.classList.remove('cast-shake');
