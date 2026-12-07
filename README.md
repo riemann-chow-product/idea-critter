@@ -4,7 +4,7 @@
 
 A tiny desktop companion that turns fleeting thoughts into things that actually ship.
 
-> Current version: **v0.0.2** · Built with Electron for macOS · [Download the latest release](https://github.com/riemann-chow-product/idea-critter/releases/latest)
+> Current version: **v0.0.3** · Built with Electron for macOS · [Download the latest release](https://github.com/riemann-chow-product/idea-critter/releases/latest)
 
 ## Features
 

@@ -4,7 +4,7 @@
 
 桌面上的小精灵，帮你把一闪而过的想法养成真正落地的东西。
 
-> 当前版本：**v0.0.2** · 基于 Electron，面向 macOS · [下载最新版本](https://github.com/riemann-chow-product/idea-critter/releases/latest)
+> 当前版本：**v0.0.3** · 基于 Electron，面向 macOS · [下载最新版本](https://github.com/riemann-chow-product/idea-critter/releases/latest)
 
 ## 已实现
 

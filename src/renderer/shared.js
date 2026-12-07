@@ -15,7 +15,7 @@
   };
 
   // 纯浏览器预览（无 Electron）时的兜底版本号；Electron 下由主进程注入 package.json 里的真实版本
-  const BROWSER_PREVIEW_VERSION = '0.0.2';
+  const BROWSER_PREVIEW_VERSION = '0.0.3';
 
   function readLocalState() {
     try {
