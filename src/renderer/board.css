@@ -37,7 +37,7 @@ button { cursor: pointer; }
 
 .app-shell {
   height: 100%;
-  padding: 20px 26px 12px;
+  padding: 30px 26px 12px 92px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -54,17 +54,22 @@ button { cursor: pointer; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
 .brand-mark {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 15px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 19px;
   background: linear-gradient(145deg, #ffe487, var(--yellow));
   display: grid;
   place-items: center;
-  box-shadow: 0 8px 20px rgba(240, 169, 31, 0.28);
+  box-shadow: 0 10px 24px rgba(240, 169, 31, 0.3);
 }
 
-.brand-mark img { width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; }
+.brand-mark img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 5px rgba(60, 45, 10, 0.22));
+}
 
 .brand-copy { min-width: 0; }
 .brand-line { display: flex; align-items: center; gap: 8px; }
@@ -146,16 +151,42 @@ button { cursor: pointer; }
 .mode-switch { display: flex; align-items: center; gap: 6px; }
 .mode-label { margin-right: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .mode-switch button {
+  --mode-color: #8b93a8;
+  --mode-shadow: rgba(139, 147, 168, 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   border-radius: 10px;
   padding: 7px 13px;
   background: transparent;
-  color: var(--muted);
+  color: var(--mode-color);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  opacity: 0.86;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
-.mode-switch button:hover { background: #f0f2f8; color: var(--ink); }
-.mode-switch button.active { background: var(--ink); color: #fff; box-shadow: 0 4px 12px rgba(34, 40, 59, 0.18); }
+.mode-switch button::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mode-color);
+  opacity: 0.55;
+}
+.mode-switch button[data-mode="idle"] { --mode-color: #8b7cf6; --mode-shadow: rgba(139, 124, 246, 0.32); }
+.mode-switch button[data-mode="walk"] { --mode-color: #3b82f6; --mode-shadow: rgba(59, 130, 246, 0.32); }
+.mode-switch button[data-mode="run"] { --mode-color: #ff6b4a; --mode-shadow: rgba(255, 107, 74, 0.34); }
+.mode-switch button[data-mode="swim"] { --mode-color: #20b6d5; --mode-shadow: rgba(32, 182, 213, 0.32); }
+.mode-switch button:hover { background: #f0f2f8; color: var(--mode-color); opacity: 1; }
+.mode-switch button.active {
+  background: var(--mode-color);
+  color: #fff;
+  opacity: 1;
+  box-shadow: 0 5px 14px var(--mode-shadow);
+  transform: translateY(-1px);
+}
+.mode-switch button.active::before { background: #fff; opacity: 1; }
 
 .board-stats { display: flex; align-items: center; gap: 22px; }
 .stat { display: flex; align-items: baseline; gap: 5px; }
@@ -334,8 +365,8 @@ button { cursor: pointer; }
 .dex-status { margin: 12px 0 8px; color: var(--muted); font-size: 11px; }
 .pokemon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
   max-height: 46vh;
   overflow-y: auto;
   padding: 2px 4px 4px 2px;
@@ -344,17 +375,17 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 10px 5px 9px;
+  gap: 4px;
+  padding: 12px 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: #fff;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .pokemon-item:hover { transform: translateY(-2px); border-color: var(--yellow); box-shadow: 0 8px 18px rgba(240, 169, 31, 0.17); }
 .pokemon-item.selected { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.pokemon-item img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
-.pokemon-item b { font-size: 11.5px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pokemon-item img { width: 92px; height: 92px; object-fit: contain; }
+.pokemon-item b { font-size: 12.5px; max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pokemon-item span { color: #a0a6b6; font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .dex-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 11px; }
 
