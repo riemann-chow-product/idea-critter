@@ -352,8 +352,8 @@
     if (!next) return;
     petState = { ...petState, ...next };
     const url = petState.spriteUrl || window.PokemonCatalog.spriteUrl(25);
-    window.applyPokemonSprite($('brand-sprite'), url, petState.petId || 25);
-    window.applyPokemonSprite($('chip-sprite'), url, petState.petId || 25);
+    window.applyPokemonSprite($('brand-sprite'), url, petState.petId || 25, true);
+    window.applyPokemonSprite($('chip-sprite'), url, petState.petId || 25, true);
     $('chip-name').textContent = petState.petName || '未选择';
     document.querySelectorAll('[data-mode]').forEach((button) => {
       button.classList.toggle('active', button.dataset.mode === petState.mode);
@@ -453,7 +453,7 @@
         '<img loading="lazy" alt="" src="' + esc(pokemon.sprite) + '">' +
         '<b>' + esc(pokemon.cn) + '</b>' +
         '<span>#' + String(pokemon.id).padStart(4, '0') + '</span>';
-      window.applyPokemonSprite(button.querySelector('img'), pokemon.sprite, pokemon.id);
+      window.applyPokemonSprite(button.querySelector('img'), pokemon.sprite, pokemon.id, true);
       button.addEventListener('click', () => selectPokemon(pokemon));
       grid.appendChild(button);
     });

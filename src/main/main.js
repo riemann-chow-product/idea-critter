@@ -142,6 +142,7 @@ function createBoardWindow() {
   });
 
   boardWindow.on('close', (event) => {
+    if (isQuitting) return;
     event.preventDefault();
     boardWindow.hide();
   });
@@ -214,6 +215,15 @@ function showBoard() {
   else boardWindow.show();
 }
 
+function quitApp() {
+  isQuitting = true;
+  globalShortcut.unregisterAll();
+  [quickWindow, boardWindow, petWindow].forEach((window) => {
+    if (window && !window.isDestroyed()) window.destroy();
+  });
+  app.quit();
+}
+
 function ensurePetVisible() {
   if (isQuitting) return;
   if (!petWindow || petWindow.isDestroyed()) {
@@ -281,7 +291,7 @@ function buildTrayMenu() {
       saveSettings();
     } },
     { type: 'separator' },
-    { label: '退出 IdeaCritter', click: () => app.quit() }
+    { label: '退出 IdeaCritter', click: quitApp }
   ]);
 }
 
@@ -424,7 +434,7 @@ function registerIpc() {
     showBoard();
     boardWindow.webContents.send('picker:open');
   });
-  ipcMain.on('app:quit', () => app.quit());
+  ipcMain.on('app:quit', quitApp);
 }
 
 app.whenReady().then(() => {
@@ -452,6 +462,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', (event) => {
+  if (isQuitting) return;
   event.preventDefault();
   ensurePetVisible();
 });

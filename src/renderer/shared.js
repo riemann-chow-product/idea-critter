@@ -180,6 +180,10 @@
     return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/' + id + '.png';
   }
 
+  function artworkUrl(id) {
+    return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/' + id + '.png';
+  }
+
   function generationOf(id) {
     if (id <= 151) return 1;
     if (id <= 251) return 2;
@@ -291,6 +295,7 @@
     filter: filterPokemon,
     generationOf,
     spriteUrl,
+    artworkUrl,
     getTypes,
     fallback: FALLBACK,
     cnNames: CN_NAMES
@@ -324,23 +329,28 @@
     '</svg>'
   );
 
-  window.applyPokemonSprite = function (image, url, id) {
+  window.applyPokemonSprite = function (image, url, id, preferArtwork) {
     if (!image) return;
-    const primary = url || spriteUrl(id || 25);
-    const mirror = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/' + (id || 25) + '.png';
-    const candidates = [primary];
-    if (mirror !== primary) candidates.push(mirror);
+    const pokemonId = id || 25;
+    const primary = url || spriteUrl(pokemonId);
+    const pixelMirror = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/' + pokemonId + '.png';
+    const art = artworkUrl(pokemonId);
+    const artMirror = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + pokemonId + '.png';
+    const candidates = preferArtwork
+      ? [art, artMirror, primary, pixelMirror]
+      : [primary, pixelMirror];
+    const unique = candidates.filter((candidate, index) => candidates.indexOf(candidate) === index);
     let index = 0;
-    image.dataset.spriteKey = primary;
+    image.dataset.spriteKey = (preferArtwork ? 'art:' : 'pixel:') + pokemonId;
     image.onerror = function () {
       index += 1;
-      if (index < candidates.length) {
-        image.src = candidates[index];
+      if (index < unique.length) {
+        image.src = unique[index];
       } else {
         image.onerror = null;
         image.src = SPRITE_FALLBACK;
       }
     };
-    image.src = candidates[0];
+    image.src = unique[0];
   };
 })();
