@@ -573,18 +573,24 @@ function registerIpc() {
 
   ipcMain.handle('app:set-state', (_event, patch) => {
     if (!patch || typeof patch !== 'object') return publicState();
+    const previousPetId = settings.petId;
     const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes'];
     allowed.forEach((key) => {
       if (patch[key] !== undefined) settings[key] = patch[key];
     });
     if (!Array.isArray(settings.petTypes)) settings.petTypes = ['normal'];
+    const petChanged = patch.petId !== undefined && patch.petId !== previousPetId;
 
     if (patch.shortcut && patch.shortcut !== settings.shortcut) {
       registerShortcut(patch.shortcut);
     }
 
-    if (patch.scene && patch.scene !== settings.scene) setScene(patch.scene);
-    else {
+    if (patch.scene && patch.scene !== settings.scene) {
+      setScene(patch.scene);
+    } else if (petChanged && petAbilities()[settings.scene] === false) {
+      // 新伙伴去不了它现在待的地方（比如电系换到水里），回到地面
+      setScene('ground', { auto: true });
+    } else {
       saveSettings();
       broadcastState();
     }
