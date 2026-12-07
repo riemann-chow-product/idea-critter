@@ -1,6 +1,6 @@
 {
   "name": "idea-critter",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "description": "A macOS desktop companion that turns fleeting ideas into shipped things.",
   "main": "src/main/main.js",
