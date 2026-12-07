@@ -82,6 +82,14 @@
     window.IdeaBridge.bubble(message);
   }
 
+  function flashBoard() {
+    const flash = $('board-flash');
+    if (!flash) return;
+    flash.classList.remove('play');
+    void flash.offsetWidth;
+    flash.classList.add('play');
+  }
+
   function parseTags(raw) {
     return String(raw || '')
       .split(/[,，#\s]+/)
@@ -202,6 +210,12 @@
     if (changedColumn) {
       notify('「' + idea.title.slice(0, 16) + '」→ ' + STATUS_LABEL[status]);
       speak(status === 'done' ? '又落地一件事，厉害！' : '已移动到' + STATUS_LABEL[status]);
+      if (status === 'done') {
+        window.IdeaBridge.playMove('ultimate');
+        flashBoard();
+      } else {
+        window.IdeaBridge.playMove('normal');
+      }
     }
   }
 
@@ -271,6 +285,7 @@
     renderBoard();
     notify('已收进「前期想法」');
     speak('接住啦！这个灵感我先帮你收好。');
+    window.IdeaBridge.playMove('mini');
   }
 
   function addIdeaObject(idea) {

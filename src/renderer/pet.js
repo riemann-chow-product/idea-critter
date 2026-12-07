@@ -5,6 +5,8 @@
   const sprite = document.getElementById('pet-sprite');
   const bubble = document.getElementById('bubble');
   const effects = document.getElementById('effects');
+  const moveFlash = document.getElementById('move-flash');
+  const moveRing = document.getElementById('move-ring');
 
   const TYPE_SET = new Set([
     'electric', 'fire', 'water', 'grass', 'poison', 'ice', 'flying', 'psychic',
@@ -26,6 +28,10 @@
   };
   let bubbleTimer = null;
   let lastEffectAt = 0;
+  let moveSet = null;
+  let moveSetFor = 0;
+  let lastMoveAt = 0;
+  let flashTimer = null;
 
   function normalizeType(type) {
     const value = String(type || '').toLowerCase();
@@ -74,6 +80,83 @@
     spawnEffect();
   }, 90);
 
+  const MOVE_TIERS = {
+    mini: { count: 6, spread: 34, duration: 0.5, ring: false, flash: false, shake: false },
+    normal: { count: 14, spread: 52, duration: 0.8, ring: true, flash: false, shake: true },
+    ultimate: { count: 26, spread: 70, duration: 1.2, ring: true, flash: true, shake: true }
+  };
+
+  function ensureMoveSet() {
+    const petId = state.petId || 25;
+    if (moveSetFor === petId) return;
+    moveSetFor = petId;
+    moveSet = null;
+    window.PokemonCatalog.getMoves(petId, state.petName, currentTypes())
+      .then((set) => {
+        if (moveSetFor === petId) moveSet = set;
+      })
+      .catch(() => {});
+  }
+
+  function resolveMove(tier) {
+    if (moveSet && moveSet[tier]) return moveSet[tier];
+    return window.PokemonCatalog.fallbackMoveSet(currentTypes())[tier];
+  }
+
+  function burstParticles(tier, type) {
+    const conf = MOVE_TIERS[tier] || MOVE_TIERS.mini;
+    for (let i = 0; i < conf.count; i += 1) {
+      const particle = document.createElement('span');
+      const angle = (Math.PI * 2 * i) / conf.count + (Math.random() - 0.5) * 0.5;
+      const radius = conf.spread * (0.6 + Math.random() * 0.6);
+      particle.className = 'effect-particle burst type-' + type;
+      particle.textContent = EFFECT_GLYPHS[type] || '✦';
+      particle.style.left = Math.round(84 + (Math.random() - 0.5) * 18) + 'px';
+      particle.style.top = Math.round(100 + (Math.random() - 0.5) * 18) + 'px';
+      particle.style.setProperty('--burst-dx', Math.round(Math.cos(angle) * radius) + 'px');
+      particle.style.setProperty('--burst-dy', Math.round(Math.sin(angle) * radius) + 'px');
+      particle.style.setProperty('--burst-duration', (conf.duration * (0.8 + Math.random() * 0.5)).toFixed(2) + 's');
+      particle.style.animationDelay = Math.round(Math.random() * conf.duration * 260) + 'ms';
+      effects.appendChild(particle);
+      setTimeout(() => particle.remove(), conf.duration * 1600 + 700);
+    }
+  }
+
+  function playMove(payload) {
+    const tier = ['mini', 'normal', 'ultimate'].includes(payload && payload.tier) ? payload.tier : 'mini';
+    const now = Date.now();
+    if (now - lastMoveAt < 260) return;
+    lastMoveAt = now;
+
+    const conf = MOVE_TIERS[tier];
+    const types = currentTypes();
+    const type = types[Math.floor(Math.random() * types.length)];
+    const move = resolveMove(tier);
+
+    burstParticles(tier, type);
+
+    if (conf.ring) {
+      moveRing.className = 'move-ring type-' + type;
+      void moveRing.offsetWidth;
+      moveRing.classList.add('play');
+    }
+    if (conf.flash) {
+      clearTimeout(flashTimer);
+      moveFlash.className = 'move-flash type-' + type;
+      void moveFlash.offsetWidth;
+      moveFlash.classList.add('play');
+      flashTimer = setTimeout(() => moveFlash.classList.remove('play'), 720);
+    }
+    if (conf.shake) {
+      stage.classList.remove('cast-shake');
+      void stage.offsetWidth;
+      stage.classList.add('cast-shake');
+      setTimeout(() => stage.classList.remove('cast-shake'), 640);
+    }
+    // mini 档只做视觉反馈：收灵感时已经有一句「接住啦」，再盖一层招式名会打架
+    if (move && tier !== 'mini') showBubble(state.petName + '使出了「' + move.cn + '」！');
+  }
+
   function applyState(next) {
     if (!next) return;
     state = { ...state, ...next };
@@ -85,6 +168,7 @@
     if (sprite.dataset.spriteKey !== 'pixel:' + petId) {
       window.applyPokemonSprite(sprite, url, petId);
     }
+    ensureMoveSet();
   }
 
   function showBubble(text) {
@@ -98,6 +182,7 @@
 
   window.IdeaBridge.onState(applyState);
   window.IdeaBridge.onBubble(showBubble);
+  window.IdeaBridge.onMove(playMove);
   window.IdeaBridge.getState().then(applyState);
 
   let dragging = false;

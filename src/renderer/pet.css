@@ -57,6 +57,7 @@ html, body {
   position: absolute;
   top: 4px;
   left: 50%;
+  width: max-content;
   max-width: 156px;
   padding: 8px 11px;
   border-radius: 14px 14px 14px 5px;
@@ -120,6 +121,70 @@ html, body {
 
 .mode-run .effect-particle { font-size: 16px; }
 .mode-swim .effect-particle { --effect-duration: 1.15s; }
+
+.effect-particle.burst {
+  font-size: 15px;
+  animation: effect-burst var(--burst-duration, 0.8s) ease-out forwards;
+}
+
+@keyframes effect-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  16% {
+    transform: translate(calc(var(--burst-dx, 20px) * 0.22), calc(var(--burst-dy, -20px) * 0.22)) scale(1.2);
+    opacity: 1;
+  }
+  100% { transform: translate(var(--burst-dx, 20px), var(--burst-dy, -20px)) scale(0.45); opacity: 0; }
+}
+
+.move-ring {
+  position: absolute;
+  left: 84px;
+  top: 100px;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid var(--effect-color, #ffffff);
+  box-shadow: 0 0 10px var(--effect-glow, rgba(255, 255, 255, 0.6));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.move-ring.play { animation: ring-expand 0.78s ease-out forwards; }
+
+@keyframes ring-expand {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(10); opacity: 0; }
+}
+
+.move-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(circle at 50% 58%, var(--effect-glow, rgba(255, 255, 255, 0.8)), rgba(255, 255, 255, 0) 64%);
+}
+
+.move-flash.play { animation: flash-pulse 0.7s ease-out forwards; }
+
+@keyframes flash-pulse {
+  0% { opacity: 0; }
+  16% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+.pet-stage.cast-shake { animation: cast-shake 0.6s ease-in-out; }
+
+@keyframes cast-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-3px); }
+  30% { transform: translateX(3px); }
+  48% { transform: translateX(-2px); }
+  66% { transform: translateX(2px); }
+  84% { transform: translateX(-1px); }
+}
 
 @keyframes effect-drift {
   0% { transform: translate(0, 0) scale(0.6) rotate(0deg); opacity: 0; }

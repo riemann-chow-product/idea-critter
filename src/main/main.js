@@ -437,6 +437,14 @@ function flushPendingIdeas() {
   queue.forEach((idea) => boardWindow.webContents.send('idea:add', idea));
 }
 
+const MOVE_TIERS = ['mini', 'normal', 'ultimate'];
+
+function playMove(tier) {
+  const level = MOVE_TIERS.includes(tier) ? tier : 'mini';
+  if (!petWindow || petWindow.isDestroyed()) return;
+  petWindow.webContents.send('pet:move', { tier: level });
+}
+
 function deliverIdea(idea) {
   if (!idea) return;
   settings.pendingIdeas.push(idea);
@@ -445,6 +453,7 @@ function deliverIdea(idea) {
   if (petWindow && !petWindow.isDestroyed()) {
     petWindow.webContents.send('pet:bubble', '接住啦！这个灵感我先帮你收好。');
   }
+  playMove('mini');
 }
 
 function registerIpc() {
@@ -484,6 +493,10 @@ function registerIpc() {
   ipcMain.on('pet:bubble', (_event, text) => {
     if (!petWindow || petWindow.isDestroyed()) return;
     petWindow.webContents.send('pet:bubble', String(text || '').slice(0, 90));
+  });
+
+  ipcMain.on('pet:move', (_event, payload) => {
+    playMove(payload && payload.tier);
   });
 
   ipcMain.on('board:show', showBoard);

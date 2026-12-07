@@ -32,6 +32,7 @@
   const localPickerListeners = [];
   const localIdeaListeners = [];
   const localQuickFocusListeners = [];
+  const localMoveListeners = [];
 
   function emitLocalState() {
     localStateListeners.forEach((fn) => fn({ ...localState }));
@@ -95,6 +96,18 @@
       } else {
         localBubbleListeners.forEach((fn) => fn(String(text || '')));
       }
+    },
+    playMove(tier) {
+      if (hasElectron) window.electronAPI.playMove(tier);
+      else localMoveListeners.forEach((fn) => fn({ tier }));
+    },
+    onMove(callback) {
+      if (hasElectron) return window.electronAPI.onMove(callback);
+      localMoveListeners.push(callback);
+      return () => {
+        const index = localMoveListeners.indexOf(callback);
+        if (index >= 0) localMoveListeners.splice(index, 1);
+      };
     },
     onBubble(callback) {
       if (hasElectron) return window.electronAPI.onBubble(callback);
@@ -276,20 +289,149 @@
 
   const typeCache = new Map();
 
-  function getTypes(id, name) {
+  // 招式中文名。PokeAPI 只给英文 slug，这里补一份常用招式的对照，没收录的回退英文原名。
+  const MOVE_CN = {
+    'thunder-shock': '电击', thunderbolt: '十万伏特', thunder: '打雷', 'volt-tackle': '伏特攻击',
+    discharge: '放电', 'zap-cannon': '电磁炮', 'shock-wave': '电击波', spark: '电光',
+    ember: '火花', flamethrower: '喷射火焰', 'fire-blast': '大字爆炎', overheat: '过热',
+    inferno: '炼狱', 'flame-wheel': '火焰轮', 'heat-wave': '热风',
+    'water-gun': '水枪', bubble: '泡沫', surf: '冲浪', 'hydro-pump': '水炮',
+    'aqua-tail': '水流尾', 'aqua-jet': '水流喷射', 'hydro-cannon': '加农水炮',
+    'vine-whip': '藤鞭', 'razor-leaf': '飞叶快刀', 'solar-beam': '日光束',
+    'leaf-storm': '飞叶风暴', 'giga-drain': '终极吸取', 'frenzy-plant': '疯狂植物',
+    'ice-beam': '冰冻光束', blizzard: '暴风雪', 'icy-wind': '冰冻之风', 'ice-shard': '冰砾',
+    'poison-sting': '毒针', 'sludge-bomb': '污泥炸弹', toxic: '剧毒', 'sludge-wave': '污泥波',
+    gust: '起风', 'wing-attack': '翅膀攻击', 'aerial-ace': '燕返', 'brave-bird': '勇鸟猛攻',
+    'sky-attack': '神鸟猛击',
+    confusion: '念力', psychic: '精神强念', 'psycho-boost': '精神突进', 'future-sight': '预知未来',
+    lick: '舔', 'shadow-ball': '暗影球', 'shadow-claw': '暗影爪', 'phantom-force': '幽灵潜袭',
+    'rock-throw': '落石', 'rock-slide': '岩崩', 'stone-edge': '尖石攻击',
+    'mud-slap': '掷泥', 'earth-power': '大地之力', earthquake: '地震', bulldoze: '重踏',
+    'karate-chop': '空手劈', 'brick-break': '劈瓦', 'focus-blast': '真气弹', 'close-combat': '近身战',
+    'string-shot': '吐丝', 'bug-buzz': '虫鸣', megahorn: '超级角击', 'x-scissor': '十字剪',
+    'dragon-breath': '龙息', 'dragon-claw': '龙爪', 'draco-meteor': '流星群', 'dragon-pulse': '龙之波动',
+    'fairy-wind': '妖精之风', 'dazzling-gleam': '魔法闪耀', moonblast: '月亮之力',
+    'metal-claw': '金属爪', 'iron-head': '铁头', 'steel-beam': '铁蹄光线', 'flash-cannon': '加农光炮',
+    bite: '咬住', crunch: '咬碎', 'dark-pulse': '恶之波动', 'night-slash': '暗袭要害',
+    tackle: '撞击', 'quick-attack': '电光一闪', 'hyper-beam': '破坏死光', 'giga-impact': '终极冲击',
+    'hyper-fang': '必杀门牙', 'body-slam': '泰山压顶', 'take-down': '猛撞', 'headbutt': '头锤',
+    'aurora-beam': '极光光线', 'sand-attack': '泼沙', 'mud-shot': '泥浆射击'
+  };
+
+  // 按威力分档的招式池：从精灵真实可学的招式里挑，保证每只精灵的技能都不一样
+  const MOVE_TIERS = {
+    ultimate: [
+      'thunder', 'fire-blast', 'hydro-pump', 'solar-beam', 'blizzard', 'hyper-beam', 'giga-impact',
+      'draco-meteor', 'overheat', 'frenzy-plant', 'blast-burn', 'hydro-cannon', 'volt-tackle',
+      'inferno', 'leaf-storm', 'stone-edge', 'focus-blast', 'brave-bird', 'sky-attack', 'megahorn',
+      'phantom-force', 'steel-beam', 'moonblast', 'psycho-boost', 'zap-cannon', 'close-combat'
+    ],
+    normal: [
+      'thunderbolt', 'flamethrower', 'surf', 'razor-leaf', 'sludge-bomb', 'shadow-ball', 'ice-beam',
+      'psychic', 'earthquake', 'rock-slide', 'aerial-ace', 'crunch', 'iron-head', 'dazzling-gleam',
+      'dragon-claw', 'bug-buzz', 'brick-break', 'hyper-fang', 'discharge', 'aurora-beam', 'heat-wave',
+      'aqua-tail', 'shadow-claw', 'flash-cannon', 'dark-pulse', 'earth-power', 'dragon-pulse'
+    ],
+    mini: [
+      'thunder-shock', 'ember', 'water-gun', 'bubble', 'vine-whip', 'poison-sting', 'tackle',
+      'scratch', 'quick-attack', 'confusion', 'gust', 'peck', 'rock-throw', 'mud-slap', 'lick',
+      'fairy-wind', 'metal-claw', 'bite', 'absorb', 'sand-attack', 'karate-chop', 'string-shot',
+      'icy-wind', 'ice-shard', 'aqua-jet', 'spark', 'shock-wave', 'wing-attack', 'bulldoze'
+    ]
+  };
+
+  // 招式数据拿不到时，按属性给一组默认招式
+  const TYPE_MOVES = {
+    electric: ['thunder-shock', 'thunderbolt', 'thunder'],
+    fire: ['ember', 'flamethrower', 'fire-blast'],
+    water: ['water-gun', 'surf', 'hydro-pump'],
+    grass: ['vine-whip', 'razor-leaf', 'solar-beam'],
+    ice: ['icy-wind', 'ice-beam', 'blizzard'],
+    poison: ['poison-sting', 'sludge-bomb', 'toxic'],
+    flying: ['gust', 'aerial-ace', 'brave-bird'],
+    psychic: ['confusion', 'psychic', 'psycho-boost'],
+    ghost: ['lick', 'shadow-ball', 'phantom-force'],
+    rock: ['rock-throw', 'rock-slide', 'stone-edge'],
+    ground: ['mud-slap', 'earth-power', 'earthquake'],
+    fighting: ['karate-chop', 'brick-break', 'focus-blast'],
+    bug: ['string-shot', 'bug-buzz', 'megahorn'],
+    dragon: ['dragon-breath', 'dragon-claw', 'draco-meteor'],
+    fairy: ['fairy-wind', 'dazzling-gleam', 'moonblast'],
+    steel: ['metal-claw', 'iron-head', 'steel-beam'],
+    dark: ['bite', 'crunch', 'dark-pulse'],
+    normal: ['tackle', 'body-slam', 'giga-impact']
+  };
+
+  function prettifyMove(slug) {
+    return String(slug || '')
+      .split('-')
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  }
+
+  function moveLabel(slug) {
+    return { en: slug, cn: MOVE_CN[slug] || prettifyMove(slug) };
+  }
+
+  function fallbackMoveSet(types) {
+    const primary = Array.isArray(types) && types.length ? types[0] : 'normal';
+    const pool = TYPE_MOVES[primary] || TYPE_MOVES.normal;
+    return {
+      mini: moveLabel(pool[0]),
+      normal: moveLabel(pool[1]),
+      ultimate: moveLabel(pool[2])
+    };
+  }
+
+  const detailCache = new Map();
+
+  function getDetail(id) {
     const key = Number(id) || 25;
-    if (typeCache.has(key)) return typeCache.get(key);
+    if (detailCache.has(key)) return detailCache.get(key);
     const promise = fetch('https://pokeapi.co/api/v2/pokemon/' + key)
       .then((response) => {
         if (!response.ok) throw new Error('PokeAPI unavailable');
         return response.json();
       })
+      .catch(() => null);
+    detailCache.set(key, promise);
+    return promise;
+  }
+
+  function getTypes(id, name) {
+    const key = Number(id) || 25;
+    if (typeCache.has(key)) return typeCache.get(key);
+    const promise = getDetail(key)
       .then((data) => {
+        if (!data) return fallbackTypes(key, name);
         const types = (data.types || []).map((item) => item.type.name).slice(0, 2);
         return types.length ? types : fallbackTypes(key, name);
       })
       .catch(() => fallbackTypes(key, name));
     typeCache.set(key, promise);
+    return promise;
+  }
+
+  const moveCache = new Map();
+
+  function getMoves(id, name, types) {
+    const key = Number(id) || 25;
+    if (moveCache.has(key)) return moveCache.get(key);
+    const promise = Promise.all([getDetail(key), getTypes(key, name)])
+      .then(([data, resolvedTypes]) => {
+        if (!data) return fallbackMoveSet(resolvedTypes);
+        const known = new Set((data.moves || []).map((item) => item.move && item.move.name).filter(Boolean));
+        const pick = (tier) => MOVE_TIERS[tier].find((slug) => known.has(slug)) || null;
+        const fallback = fallbackMoveSet(resolvedTypes);
+        const build = (tier) => {
+          const slug = pick(tier);
+          return slug ? moveLabel(slug) : fallback[tier];
+        };
+        return { mini: build('mini'), normal: build('normal'), ultimate: build('ultimate') };
+      })
+      .catch(() => fallbackMoveSet(types));
+    moveCache.set(key, promise);
     return promise;
   }
 
@@ -300,6 +442,9 @@
     spriteUrl,
     artworkUrl,
     getTypes,
+    getMoves,
+    moveLabel,
+    fallbackMoveSet,
     fallback: FALLBACK,
     cnNames: CN_NAMES
   };
