@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IdeaCritter · 技能演示</title>
+<style>
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 168px;
+  height: 176px;
+  overflow: hidden;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pet-stage {
+  position: relative;
+  width: 168px;
+  height: 176px;
+  cursor: grab;
+}
+
+.pet-stage:active { cursor: grabbing; }
+
+.pet-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 104px;
+  height: 104px;
+  transform: translateX(-50%);
+  animation: hop 1.45s ease-in-out infinite;
+  z-index: 2;
+}
+
+.pet-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 7px rgba(40, 32, 12, 0.22));
+  pointer-events: none;
+}
+
+.pet-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 58px;
+  height: 11px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(36, 32, 24, 0.18);
+  filter: blur(2px);
+  animation: shadow-pulse 1.45s ease-in-out infinite;
+}
+
+.bubble {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: max-content;
+  max-width: 156px;
+  padding: 8px 11px;
+  border-radius: 14px 14px 14px 5px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(42, 51, 74, 0.08);
+  box-shadow: 0 8px 22px rgba(28, 35, 54, 0.16);
+  color: #293048;
+  font: 600 12px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: left;
+  opacity: 0;
+  transform: translate(-50%, 8px) scale(0.94);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+  z-index: 5;
+  overflow-wrap: anywhere;
+}
+
+.bubble.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.effects {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.effect-particle {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--effect-color, #ffffff);
+  text-shadow: 0 0 8px var(--effect-glow, rgba(255, 255, 255, 0.7)), 0 1px 3px rgba(30, 30, 40, 0.4);
+  -webkit-text-stroke: 0.35px rgba(30, 30, 40, 0.22);
+  animation: effect-drift var(--effect-duration, 0.9s) ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.type-electric { --effect-color: #f2a900; --effect-glow: rgba(255, 214, 64, 0.95); }
+.type-fire { --effect-color: #ff7a45; --effect-glow: rgba(255, 122, 69, 0.8); }
+.type-water { --effect-color: #57b9f5; --effect-glow: rgba(87, 185, 245, 0.8); }
+.type-grass { --effect-color: #63c96a; --effect-glow: rgba(99, 201, 106, 0.75); }
+.type-poison { --effect-color: #b47be0; --effect-glow: rgba(180, 123, 224, 0.75); }
+.type-ice { --effect-color: #8de5f5; --effect-glow: rgba(141, 229, 245, 0.85); }
+.type-flying { --effect-color: #c7dcff; --effect-glow: rgba(199, 220, 255, 0.85); }
+.type-psychic { --effect-color: #ff8cc6; --effect-glow: rgba(255, 140, 198, 0.8); }
+.type-ghost { --effect-color: #a99ad9; --effect-glow: rgba(169, 154, 217, 0.8); }
+.type-rock { --effect-color: #c2a878; --effect-glow: rgba(194, 168, 120, 0.7); }
+.type-ground { --effect-color: #d8b27a; --effect-glow: rgba(216, 178, 122, 0.7); }
+.type-fighting { --effect-color: #ef6f6f; --effect-glow: rgba(239, 111, 111, 0.8); }
+.type-bug { --effect-color: #a7cf62; --effect-glow: rgba(167, 207, 98, 0.75); }
+.type-dragon { --effect-color: #8d7bf0; --effect-glow: rgba(141, 123, 240, 0.8); }
+.type-fairy { --effect-color: #ffabd7; --effect-glow: rgba(255, 171, 215, 0.8); }
+.type-steel { --effect-color: #b7c3d1; --effect-glow: rgba(183, 195, 209, 0.75); }
+.type-dark { --effect-color: #8b86a8; --effect-glow: rgba(139, 134, 168, 0.75); }
+.type-normal { --effect-color: #f0f0f0; --effect-glow: rgba(240, 240, 240, 0.7); }
+
+.scene-air .effect-particle { font-size: 15px; }
+.scene-water .effect-particle { --effect-duration: 1.15s; }
+.effect-particle.burst {
+  font-size: 16px;
+  animation: effect-burst var(--burst-duration, 0.8s) ease-out forwards;
+}
+
+@keyframes effect-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  16% {
+    transform: translate(calc(var(--burst-dx, 20px) * 0.22), calc(var(--burst-dy, -20px) * 0.22)) scale(1.2);
+    opacity: 1;
+  }
+  100% { transform: translate(var(--burst-dx, 20px), var(--burst-dy, -20px)) scale(0.45); opacity: 0; }
+}
+
+.move-ring {
+  position: absolute;
+  left: 84px;
+  top: 100px;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid var(--effect-color, #ffffff);
+  box-shadow: 0 0 10px var(--effect-glow, rgba(255, 255, 255, 0.6));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.move-ring.play { animation: ring-expand 0.78s ease-out forwards; }
+
+@keyframes ring-expand {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(10); opacity: 0; }
+}
+
+.move-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(circle at 50% 58%, var(--effect-glow, rgba(255, 255, 255, 0.8)), rgba(255, 255, 255, 0) 64%);
+}
+
+.move-flash.play { animation: flash-pulse 0.7s ease-out forwards; }
+.move-flash.soft.play { animation: flash-soft 0.5s ease-out forwards; }
+
+@keyframes flash-pulse {
+  0% { opacity: 0; }
+  16% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes flash-soft {
+  0% { opacity: 0; }
+  22% { opacity: 0.42; }
+  100% { opacity: 0; }
+}
+
+.pet-stage.cast-shake { animation: cast-shake 0.6s ease-in-out; }
+
+@keyframes cast-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-3px); }
+  30% { transform: translateX(3px); }
+  48% { transform: translateX(-2px); }
+  66% { transform: translateX(2px); }
+  84% { transform: translateX(-1px); }
+}
+
+@keyframes effect-drift {
+  0% { transform: translate(0, 0) scale(0.6) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--effect-dx, -20px), var(--effect-dy, -26px)) scale(1.25) rotate(var(--effect-rotate, 40deg)); opacity: 0; }
+}
+
+.water {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 40px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(92, 190, 238, 0.35), rgba(66, 152, 226, 0.65));
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.water span {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 10px;
+  border-top: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  animation: wave 3.2s linear infinite;
+}
+
+.water span:nth-child(1) { top: 4px; }
+.water span:nth-child(2) { top: 14px; animation-duration: 4.1s; opacity: 0.7; }
+.water span:nth-child(3) { top: 25px; animation-duration: 2.7s; opacity: 0.5; }
+
+.dust {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  width: 30px;
+  height: 14px;
+  opacity: 0;
+}
+
+.dust i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(160, 138, 90, 0.5);
+  animation: puff 0.9s ease-out infinite;
+}
+
+.dust i:nth-child(2) { left: 9px; animation-delay: 0.25s; }
+.dust i:nth-child(3) { left: 18px; animation-delay: 0.5s; }
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: rgba(30, 36, 52, 0.62);
+  color: rgba(255, 255, 255, 0.92);
+  font: 500 9px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.pet-stage:hover .hint { opacity: 1; }
+
+.scene-ground .pet-wrap { animation: hop 1.45s ease-in-out infinite; }
+.scene-ground .dust { opacity: 0; }
+
+.scene-air .pet-wrap { animation: fly 3.1s ease-in-out infinite; }
+.scene-air .pet-shadow { opacity: 0.1; transform: translateX(-50%) scale(0.62); animation: none; }
+.scene-air .dust { opacity: 0; }
+.scene-air.air-hop .pet-wrap { animation: flutter 1.15s ease-in-out infinite; }
+
+.scene-water .pet-wrap { bottom: -8px; animation: float 2.1s ease-in-out infinite; }
+.scene-water .pet-shadow { opacity: 0; }
+.scene-water .water { opacity: 1; transform: translateY(0); }
+.scene-water .dust { opacity: 0; }
+
+@keyframes fly {
+  0%, 100% { transform: translate(-50%, 0) rotate(-3deg); }
+  50% { transform: translate(-50%, -9px) rotate(3deg); }
+}
+
+@keyframes flutter {
+  0%, 100% { transform: translate(-50%, 0) scale(1, 1); }
+  35% { transform: translate(-50%, -7px) scale(0.97, 1.03); }
+  70% { transform: translate(-50%, -2px) scale(1.02, 0.98); }
+}
+
+@keyframes hop {
+  0%, 100% { transform: translate(-50%, 0) rotate(-1.5deg); }
+  50% { transform: translate(-50%, -5px) rotate(1.5deg); }
+}
+
+@keyframes shadow-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.2; }
+  50% { transform: translateX(-50%) scale(0.84); opacity: 0.12; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translate(-50%, 0) rotate(-2deg); }
+  50% { transform: translate(-50%, -4px) rotate(2deg); }
+}
+
+@keyframes wave {
+  from { transform: translateX(0); }
+  to { transform: translateX(25%); }
+}
+
+@keyframes puff {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0.6; }
+  100% { transform: translate(-18px, -10px) scale(1.4); opacity: 0; }
+}
+
+</style>
+<style>
+
+    * { box-sizing: border-box; }
+    html, body {
+      width: auto !important;
+      height: auto !important;
+      overflow: auto !important;
+      background: #eef1f7 !important;
+      -webkit-user-select: auto;
+      user-select: auto;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #293048;
+    }
+    .demo { max-width: 1000px; margin: 0 auto; padding: 22px 20px 30px; }
+    .demo-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+    .demo-head h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+    .demo-head span { font-size: 12px; color: #7b8397; }
+    .demo-sub { margin: 0 0 18px; font-size: 12.5px; color: #7b8397; line-height: 1.6; }
+    .demo-sub code { padding: 1px 5px; border-radius: 5px; background: #e2e7f1; font-size: 11.5px; }
+
+    .demo-main { display: grid; grid-template-columns: 1fr 380px; gap: 18px; align-items: start; }
+
+    .card-box { border-radius: 16px; background: #fff; border: 1px solid #e6eaf3; box-shadow: 0 6px 20px rgba(39, 45, 66, 0.05); }
+    .panel { padding: 16px; }
+    .panel h2, .desk h2 { margin: 0 0 12px; font-size: 12px; font-weight: 700; color: #8b93a8; letter-spacing: 0.4px; }
+
+    .capture { display: flex; gap: 8px; }
+    .capture input {
+      flex: 1; height: 42px; padding: 0 13px; border-radius: 11px;
+      border: 1px solid #e3e7f0; background: #f7f9fd; font-size: 13px; color: #293048; outline: none;
+      font-family: inherit;
+    }
+    .capture input:focus { border-color: #c3d2f0; background: #fff; }
+    .capture button {
+      height: 42px; padding: 0 18px; border: 0; border-radius: 11px;
+      background: #2f3651; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+      font-family: inherit; transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .capture button:hover { background: #3b4363; }
+    .capture button:active { transform: scale(0.97); }
+
+    .ideas { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .ideas li {
+      display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+      border-radius: 11px; background: #f7f9fd; border-left: 3px solid #ffcb3d;
+      font-size: 13px; animation: idea-in 0.28s ease-out;
+    }
+    .ideas li i { width: 6px; height: 6px; border-radius: 50%; background: #ffcb3d; flex: none; }
+    .ideas .empty { border-left-color: #e2e7f1; color: #9aa2b5; background: #fafbfe; }
+    @keyframes idea-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+    .desk {
+      position: relative; padding: 16px; overflow: hidden; min-height: 322px;
+      display: flex; flex-direction: column;
+      background: linear-gradient(180deg, #f3f5fa 0%, #e8ecf6 66%, #dde4f0 100%);
+    }
+    .desk::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 40px; height: 1px;
+      background: rgba(120, 135, 170, 0.18);
+    }
+    .pet-frame { width: 289px; height: 303px; margin: auto auto 6px; position: relative; z-index: 2; }
+    .pet-scaler { width: 168px; height: 176px; transform: scale(1.72); transform-origin: top left; }
+
+    .demo-foot { margin-top: 18px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .row > b { font-size: 11.5px; font-weight: 600; color: #8b93a8; min-width: 56px; }
+    .chip {
+      border: 1px solid #dfe4ef; background: #fff; color: #47506b;
+      border-radius: 9px; padding: 7px 13px; font-size: 12.5px; cursor: pointer;
+      font-family: inherit; transition: all 0.14s ease;
+    }
+    .chip:hover { border-color: #b9c6e4; background: #f7f9fd; }
+    .chip.on { background: #2f3651; border-color: #2f3651; color: #fff; }
+    .chip small { display: block; font-size: 10px; opacity: 0.62; font-weight: 400; }
+
+    .loop { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: #7b8397; cursor: pointer; }
+    .loop input { accent-color: #2f3651; }
+    .moves { margin-top: 6px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid #e6eaf3; }
+    .moves h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #8b93a8; }
+    .move-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .move-cell { padding: 9px 11px; border-radius: 10px; background: #f7f9fd; }
+    .move-cell b { display: block; font-size: 13px; font-weight: 700; }
+    .move-cell span { font-size: 10.5px; color: #8b93a8; }
+    .move-cell.mini { border-left: 3px solid #7fb2f0; }
+    .move-cell.normal { border-left: 3px solid #f0a54a; }
+    .move-cell.ultimate { border-left: 3px solid #ef6f6f; }
+    .note { margin: 12px 0 0; font-size: 11.5px; color: #8b93a8; line-height: 1.7; }
+
+    body.shot .demo { padding: 0; max-width: none; }
+    body.shot .demo-head, body.shot .demo-sub, body.shot .panel,
+    body.shot .demo-foot, body.shot .desk h2 { display: none; }
+    body.shot .demo-main { display: block; }
+    body.shot .desk { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+    body.shot .pet-frame { margin: auto auto 58px; }
+
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="demo-head">
+    <h1>IdeaCritter · 精灵技能演示</h1>
+    <span>v0.0.4</span>
+  </div>
+  <p class="demo-sub">下面跑的是 <code>src/renderer/pet.js</code> 和 <code>pet.css</code> 的真实代码（内联进来的），不是另画一套。左侧输入一条灵感点「收进想法池」，看右边精灵的反应。</p>
+
+  <div class="demo-main">
+    <div class="card-box panel">
+      <h2>面板（模拟）</h2>
+      <div class="capture">
+        <input id="idea-input" type="text" maxlength="140" placeholder="随手记一个想法，支持 #标签…" autocomplete="off">
+        <button id="capture-btn" type="button">收进想法池</button>
+      </div>
+      <ul class="ideas" id="ideas"></ul>
+    </div>
+
+    <div class="card-box desk">
+      <h2>桌面精灵</h2>
+      <div class="pet-frame">
+        <div class="pet-scaler">
+
+    <div id="pet-stage" class="pet-stage scene-ground air-hop">
+      <div class="bubble" id="bubble"></div>
+      <div class="move-flash" id="move-flash" aria-hidden="true"></div>
+      <div class="move-ring" id="move-ring" aria-hidden="true"></div>
+      <div class="effects" id="effects" aria-hidden="true"></div>
+      <div class="water" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="pet-wrap" id="pet-wrap">
+        <div class="pet-shadow"></div>
+        <img id="pet-sprite" alt="idea pet" draggable="false">
+        <div class="dust" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="hint">拖我 · 点我记录</div>
+    </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-foot">
+    <div class="row">
+      <b>换伙伴</b>
+      <button class="chip on" type="button" data-pet="25">皮卡丘</button>
+      <button class="chip" type="button" data-pet="6">喷火龙</button>
+      <button class="chip" type="button" data-pet="7">杰尼龟</button>
+      <button class="chip" type="button" data-pet="150">超梦</button>
+      <button class="chip" type="button" data-pet="133">伊布</button>
+    </div>
+    <div class="row">
+      <b>直接放</b>
+      <button class="chip" type="button" data-tier="mini">mini<small>收灵感 0.6s</small></button>
+      <button class="chip" type="button" data-tier="normal">normal<small>换列 1.2s</small></button>
+      <button class="chip" type="button" data-tier="ultimate">ultimate<small>落地 2.5s</small></button>
+      <label class="loop"><input type="checkbox" id="loop"> 循环播放 mini</label>
+    </div>
+
+    <div class="moves">
+      <h3>当前伙伴的三档招式</h3>
+      <div class="move-grid">
+        <div class="move-cell mini"><b id="mv-mini">…</b><span>收一条灵感</span></div>
+        <div class="move-cell normal"><b id="mv-normal">…</b><span>拖动卡片换列</span></div>
+        <div class="move-cell ultimate"><b id="mv-ultimate">…</b><span>卡片落进「已落地」</span></div>
+      </div>
+    </div>
+
+    <p class="note">招式名来自该精灵在 PokeAPI 里真实可学的招式，按威力分三档；换伙伴后这里会跟着变。桌面上的粒子、光环、闪光、抖动都是 <code>pet.css</code> 里的真实动画。</p>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  const STATE_KEY = 'idea-critter:state:v1';
+  const DEFAULT_STATE = {
+    petId: 25,
+    petName: '皮卡丘',
+    spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
+    petTypes: ['electric'],
+    scene: 'ground',
+    shortcut: 'CommandOrControl+Shift+I',
+    x: null,
+    y: null,
+    pendingIdeas: []
+  };
+
+  // 纯浏览器预览（无 Electron）时的兜底版本号；Electron 下由主进程注入 package.json 里的真实版本
+  const BROWSER_PREVIEW_VERSION = '0.0.4';
+
+  function readLocalState() {
+    try {
+      return { ...DEFAULT_STATE, ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
+    } catch (_) {
+      return { ...DEFAULT_STATE };
+    }
+  }
+
+  const hasElectron = typeof window.electronAPI !== 'undefined';
+  let localState = readLocalState();
+  const localStateListeners = [];
+  const localBubbleListeners = [];
+  const localPickerListeners = [];
+  const localIdeaListeners = [];
+  const localQuickFocusListeners = [];
+  const localMoveListeners = [];
+
+  function emitLocalState() {
+    localStateListeners.forEach((fn) => fn({ ...localState }));
+  }
+
+  const bridge = {
+    hasElectron,
+    getState() {
+      if (hasElectron) return window.electronAPI.getState();
+      return Promise.resolve({ ...localState, appVersion: BROWSER_PREVIEW_VERSION });
+    },
+    setState(patch) {
+      if (hasElectron) return window.electronAPI.setState(patch);
+      localState = { ...localState, ...patch };
+      localStorage.setItem(STATE_KEY, JSON.stringify(localState));
+      emitLocalState();
+      return Promise.resolve({ ...localState });
+    },
+    captureIdea(payload) {
+      if (hasElectron) {
+        window.electronAPI.captureIdea(payload);
+      } else {
+        localIdeaListeners.forEach((fn) => fn(payload));
+      }
+    },
+    hideQuick() {
+      if (hasElectron) window.electronAPI.hideQuick();
+    },
+    onIdeaAdd(callback) {
+      if (hasElectron) return window.electronAPI.onIdeaAdd(callback);
+      localIdeaListeners.push(callback);
+      return () => {
+        const index = localIdeaListeners.indexOf(callback);
+        if (index >= 0) localIdeaListeners.splice(index, 1);
+      };
+    },
+    onQuickFocus(callback) {
+      if (hasElectron) return window.electronAPI.onQuickFocus(callback);
+      localQuickFocusListeners.push(callback);
+      callback();
+      return () => {
+        const index = localQuickFocusListeners.indexOf(callback);
+        if (index >= 0) localQuickFocusListeners.splice(index, 1);
+      };
+    },
+    onState(callback) {
+      if (hasElectron) return window.electronAPI.onState(callback);
+      localStateListeners.push(callback);
+      callback({ ...localState });
+      return () => {
+        const index = localStateListeners.indexOf(callback);
+        if (index >= 0) localStateListeners.splice(index, 1);
+      };
+    },
+    dragPet(dx, dy) {
+      if (hasElectron) window.electronAPI.dragPet(dx, dy);
+    },
+    bubble(text) {
+      if (hasElectron) {
+        window.electronAPI.bubble(text);
+      } else {
+        localBubbleListeners.forEach((fn) => fn(String(text || '')));
+      }
+    },
+    playMove(tier) {
+      if (hasElectron) window.electronAPI.playMove(tier);
+      else localMoveListeners.forEach((fn) => fn({ tier }));
+    },
+    onMove(callback) {
+      if (hasElectron) return window.electronAPI.onMove(callback);
+      localMoveListeners.push(callback);
+      return () => {
+        const index = localMoveListeners.indexOf(callback);
+        if (index >= 0) localMoveListeners.splice(index, 1);
+      };
+    },
+    onBubble(callback) {
+      if (hasElectron) return window.electronAPI.onBubble(callback);
+      localBubbleListeners.push(callback);
+      return () => {
+        const index = localBubbleListeners.indexOf(callback);
+        if (index >= 0) localBubbleListeners.splice(index, 1);
+      };
+    },
+    showBoard() {
+      if (hasElectron) window.electronAPI.showBoard();
+      else window.focus();
+    },
+    hideBoard() {
+      if (hasElectron) window.electronAPI.hideBoard();
+    },
+    openPicker() {
+      if (hasElectron) window.electronAPI.openPicker();
+      else localPickerListeners.forEach((fn) => fn());
+    },
+    onPickerOpen(callback) {
+      if (hasElectron) return window.electronAPI.onPickerOpen(callback);
+      localPickerListeners.push(callback);
+      return () => {
+        const index = localPickerListeners.indexOf(callback);
+        if (index >= 0) localPickerListeners.splice(index, 1);
+      };
+    },
+    quit() {
+      if (hasElectron) window.electronAPI.quit();
+    }
+  };
+
+  window.IdeaBridge = bridge;
+
+  const CN_NAMES = {
+    1: '妙蛙种子', 2: '妙蛙草', 3: '妙蛙花', 4: '小火龙', 5: '火恐龙', 6: '喷火龙',
+    7: '杰尼龟', 8: '卡咪龟', 9: '水箭龟', 10: '绿毛虫', 11: '铁甲蛹', 12: '巴大蝶',
+    13: '独角虫', 14: '铁壳蛹', 15: '大针蜂', 16: '波波', 17: '比比鸟', 18: '大比鸟',
+    19: '小拉达', 20: '拉达', 21: '烈雀', 22: '大嘴雀', 23: '阿柏蛇', 24: '阿柏怪',
+    25: '皮卡丘', 26: '雷丘', 27: '穿山鼠', 28: '穿山王', 29: '尼多兰', 30: '尼多娜',
+    31: '尼多后', 32: '尼多朗', 33: '尼多力诺', 34: '尼多王', 35: '皮皮', 36: '皮可西',
+    37: '六尾', 38: '九尾', 39: '胖丁', 40: '胖可丁', 41: '超音蝠', 42: '大嘴蝠',
+    43: '走路草', 44: '臭臭花', 45: '霸王花', 46: '派拉斯', 47: '派拉斯特', 48: '毛球',
+    49: '巴多拉', 50: '地鼠', 51: '三地鼠', 52: '喵喵', 53: '猫老大', 54: '可达鸭',
+    55: '哥达鸭', 56: '猴怪', 57: '火暴猴', 58: '卡蒂狗', 59: '风速狗', 60: '蚊香蝌蚪',
+    61: '蚊香蛙', 62: '快泳蛙', 63: '凯西', 64: '勇基拉', 65: '胡地', 66: '腕力',
+    67: '豪喇花枝', 68: '怪力', 69: '喇叭芽', 70: '口呆花', 71: '大食花', 72: '玛瑙水母',
+    73: '毒刺水母', 74: '小拳石', 75: '隆隆石', 76: '隆隆岩', 77: '小火马', 78: '烈焰马',
+    79: '呆壳兽', 80: '呆呆王', 81: '小磁怪', 82: '三合一磁怪', 83: '大葱鸭', 84: '嘟嘟',
+    85: '嘟嘟利', 86: '小海狮', 87: '白海狮', 88: '臭泥', 89: '臭臭泥', 90: '大舌贝',
+    91: '铁甲贝', 92: '鬼斯', 93: '鬼斯通', 94: '耿鬼', 95: '大岩蛇', 96: '催眠貘',
+    97: '引梦貘人', 98: '大钳蟹', 99: '巨钳蟹', 100: '霹雳电球', 101: '顽皮雷弹',
+    102: '蛋蛋', 103: '椰蛋树', 104: '卡拉卡拉', 105: '嘎啦嘎啦', 106: '飞腿郎',
+    107: '快拳郎', 108: '大舌头', 109: '瓦斯弹', 110: '双弹瓦斯', 111: '独角犀牛',
+    112: '钻角犀兽', 113: '吉利蛋', 114: '蔓藤怪', 115: '袋兽', 116: '墨海马',
+    117: '海刺龙', 118: '角金鱼', 119: '金鱼王', 120: '海星', 121: '宝石海星',
+    122: '魔墙人偶', 123: '飞天螳螂', 124: '迷唇姐', 125: '电击兽', 126: '鸭嘴火兽',
+    127: '凯罗斯', 128: '肯泰罗', 129: '鲤鱼王', 130: '暴鲤龙', 131: '拉普拉斯',
+    132: '百变怪', 133: '伊布', 134: '水精灵', 135: '雷精灵', 136: '火精灵',
+    137: '3D龙', 138: '菊石兽', 139: '多刺菊石兽', 140: '化石盔', 141: '镰刀盔',
+    142: '化石翼龙', 143: '卡比兽', 144: '急冻鸟', 145: '闪电鸟', 146: '火焰鸟',
+    147: '迷你龙', 148: '哈克龙', 149: '快龙', 150: '超梦', 151: '梦幻'
+  };
+
+  const GEN1_EN = [
+    'bulbasaur', 'ivysaur', 'venusaur', 'charmander', 'charmeleon', 'charizard', 'squirtle', 'wartortle', 'blastoise',
+    'caterpie', 'metapod', 'butterfree', 'weedle', 'kakuna', 'beedrill', 'pidgey', 'pidgeotto', 'pidgeot',
+    'rattata', 'raticate', 'spearow', 'fearow', 'ekans', 'arbok', 'pikachu', 'raichu', 'sandshrew', 'sandslash',
+    'nidoran-f', 'nidorina', 'nidoqueen', 'nidoran-m', 'nidorino', 'nidoking', 'clefairy', 'clefable', 'vulpix',
+    'ninetales', 'jigglypuff', 'wigglytuff', 'zubat', 'golbat', 'oddish', 'gloom', 'vileplume', 'paras', 'parasect',
+    'venonat', 'venomoth', 'diglett', 'dugtrio', 'meowth', 'persian', 'psyduck', 'golduck', 'mankey', 'primeape',
+    'growlithe', 'arcanine', 'poliwag', 'poliwhirl', 'poliwrath', 'abra', 'kadabra', 'alakazam', 'machop', 'machoke',
+    'machamp', 'bellsprout', 'weepinbell', 'victreebel', 'tentacool', 'tentacruel', 'geodude', 'graveler', 'golem',
+    'ponyta', 'rapidash', 'slowpoke', 'slowbro', 'magnemite', 'magneton', 'farfetchd', 'doduo', 'dodrio', 'seel',
+    'dewgong', 'grimer', 'muk', 'shellder', 'cloyster', 'gastly', 'haunter', 'gengar', 'onix', 'drowzee', 'hypno',
+    'krabby', 'kingler', 'voltorb', 'electrode', 'exeggcute', 'exeggutor', 'cubone', 'marowak', 'hitmonlee',
+    'hitmonchan', 'lickitung', 'koffing', 'weezing', 'rhyhorn', 'rhydon', 'chansey', 'tangela', 'kangaskhan',
+    'horsea', 'seadra', 'goldeen', 'seaking', 'staryu', 'starmie', 'mr-mime', 'scyther', 'jynx', 'electabuzz',
+    'magmar', 'pinsir', 'tauros', 'magikarp', 'gyarados', 'lapras', 'ditto', 'eevee', 'vaporeon', 'jolteon',
+    'flareon', 'porygon', 'omanyte', 'omastar', 'kabuto', 'kabutops', 'aerodactyl', 'snorlax', 'articuno', 'zapdos',
+    'moltres', 'dratini', 'dragonair', 'dragonite', 'mewtwo', 'mew'
+  ];
+
+  function spriteUrl(id) {
+    return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/' + id + '.png';
+  }
+
+  function artworkUrl(id) {
+    return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/' + id + '.png';
+  }
+
+  function generationOf(id) {
+    if (id <= 151) return 1;
+    if (id <= 251) return 2;
+    if (id <= 386) return 3;
+    if (id <= 493) return 4;
+    if (id <= 649) return 5;
+    if (id <= 721) return 6;
+    if (id <= 809) return 7;
+    if (id <= 905) return 8;
+    return 9;
+  }
+
+  const FALLBACK = GEN1_EN.map((name, index) => {
+    const id = index + 1;
+    return { id, name, cn: CN_NAMES[id] || name, sprite: spriteUrl(id), gen: 1 };
+  });
+
+  let catalogPromise = null;
+
+  function loadAll() {
+    if (catalogPromise) return catalogPromise;
+    catalogPromise = fetch('https://pokeapi.co/api/v2/pokemon?limit=2000')
+      .then((response) => {
+        if (!response.ok) throw new Error('PokeAPI unavailable');
+        return response.json();
+      })
+      .then((data) => {
+        const list = data.results.map((item) => {
+          const match = item.url && item.url.match(/\/(\d+)\/$/);
+          const id = match ? Number(match[1]) : 0;
+          return {
+            id,
+            name: item.name,
+            cn: CN_NAMES[id] || item.name,
+            sprite: spriteUrl(id),
+            gen: generationOf(id)
+          };
+        }).filter((item) => item.id > 0);
+        return list.length ? list : FALLBACK;
+      })
+      .catch(() => FALLBACK);
+    return catalogPromise;
+  }
+
+  function filterPokemon(list, query, generation) {
+    const q = String(query || '').trim().toLowerCase();
+    return list.filter((item) => {
+      if (generation && generation !== 'all' && item.gen !== Number(generation)) return false;
+      if (!q) return true;
+      const padded = String(item.id).padStart(4, '0');
+      return (
+        item.name.includes(q) ||
+        String(item.cn).toLowerCase().includes(q) ||
+        padded.includes(q) ||
+        String(item.id) === q
+      );
+    });
+  }
+
+  const TYPE_HINTS = {
+    1: ['grass', 'poison'], 2: ['grass', 'poison'], 3: ['grass', 'poison'],
+    4: ['fire'], 5: ['fire'], 6: ['fire', 'flying'],
+    7: ['water'], 8: ['water'], 9: ['water'],
+    25: ['electric'], 26: ['electric'], 100: ['electric'], 101: ['electric'], 125: ['electric'], 145: ['electric', 'flying'], 135: ['electric'],
+    37: ['fire'], 38: ['fire'], 58: ['fire'], 59: ['fire'], 126: ['fire'], 134: ['water'], 136: ['fire'], 146: ['fire', 'flying'],
+    129: ['water'], 130: ['water', 'flying'], 131: ['water', 'ice'], 144: ['ice', 'flying'],
+    92: ['ghost', 'poison'], 93: ['ghost', 'poison'], 94: ['ghost', 'poison'],
+    63: ['psychic'], 64: ['psychic'], 65: ['psychic'], 96: ['psychic'], 97: ['psychic'], 150: ['psychic'], 151: ['psychic'],
+    74: ['rock', 'ground'], 75: ['rock', 'ground'], 76: ['rock', 'ground'], 95: ['rock', 'ground'],
+    133: ['normal']
+  };
+
+  function fallbackTypes(id, name) {
+    if (TYPE_HINTS[id]) return TYPE_HINTS[id];
+    const n = String(name || '').toLowerCase();
+    if (/pika|raichu|electr|volt|zap|jolteon/.test(n)) return ['electric'];
+    if (/char|flare|fire|molt|arcanine|growlithe/.test(n)) return ['fire'];
+    if (/squirt|blasto|vapore|water|lapras|psyduck|seel|dewgong/.test(n)) return ['water'];
+    if (/bulba|ivys|venus|grass|leaf|oddish|gloom|vileplume|bellsprout/.test(n)) return ['grass', 'poison'];
+    if (/gast|haunt|gengar|ghost|shuppet|banette/.test(n)) return ['ghost', 'poison'];
+    if (/abra|kadabra|alakazam|mew|drowzee|hypno|psy/.test(n)) return ['psychic'];
+    if (/geod|gravel|golem|onix|rock|rhyhorn|rhydon/.test(n)) return ['rock', 'ground'];
+    if (/artic|ice|glaceon|cryogonal/.test(n)) return ['ice', 'flying'];
+    if (/drat|dragon|dragonite|aerodactyl/.test(n)) return ['dragon', 'flying'];
+    return ['normal'];
+  }
+
+  const typeCache = new Map();
+
+  // 招式中文名。PokeAPI 只给英文 slug，这里补一份常用招式的对照，没收录的回退英文原名。
+  const MOVE_CN = {
+    'thunder-shock': '电击', thunderbolt: '十万伏特', thunder: '打雷', 'volt-tackle': '伏特攻击',
+    discharge: '放电', 'zap-cannon': '电磁炮', 'shock-wave': '电击波', spark: '电光',
+    ember: '火花', flamethrower: '喷射火焰', 'fire-blast': '大字爆炎', overheat: '过热',
+    inferno: '炼狱', 'flame-wheel': '火焰轮', 'heat-wave': '热风',
+    'water-gun': '水枪', bubble: '泡沫', surf: '冲浪', 'hydro-pump': '水炮',
+    'aqua-tail': '水流尾', 'aqua-jet': '水流喷射', 'hydro-cannon': '加农水炮',
+    'vine-whip': '藤鞭', 'razor-leaf': '飞叶快刀', 'solar-beam': '日光束',
+    'leaf-storm': '飞叶风暴', 'giga-drain': '终极吸取', 'frenzy-plant': '疯狂植物',
+    'ice-beam': '冰冻光束', blizzard: '暴风雪', 'icy-wind': '冰冻之风', 'ice-shard': '冰砾',
+    'poison-sting': '毒针', 'sludge-bomb': '污泥炸弹', toxic: '剧毒', 'sludge-wave': '污泥波',
+    gust: '起风', 'wing-attack': '翅膀攻击', 'aerial-ace': '燕返', 'brave-bird': '勇鸟猛攻',
+    'sky-attack': '神鸟猛击',
+    confusion: '念力', psychic: '精神强念', 'psycho-boost': '精神突进', 'future-sight': '预知未来',
+    lick: '舔', 'shadow-ball': '暗影球', 'shadow-claw': '暗影爪', 'phantom-force': '幽灵潜袭',
+    'rock-throw': '落石', 'rock-slide': '岩崩', 'stone-edge': '尖石攻击',
+    'mud-slap': '掷泥', 'earth-power': '大地之力', earthquake: '地震', bulldoze: '重踏',
+    'karate-chop': '空手劈', 'brick-break': '劈瓦', 'focus-blast': '真气弹', 'close-combat': '近身战',
+    'string-shot': '吐丝', 'bug-buzz': '虫鸣', megahorn: '超级角击', 'x-scissor': '十字剪',
+    'dragon-breath': '龙息', 'dragon-claw': '龙爪', 'draco-meteor': '流星群', 'dragon-pulse': '龙之波动',
+    'fairy-wind': '妖精之风', 'dazzling-gleam': '魔法闪耀', moonblast: '月亮之力',
+    'metal-claw': '金属爪', 'iron-head': '铁头', 'steel-beam': '铁蹄光线', 'flash-cannon': '加农光炮',
+    bite: '咬住', crunch: '咬碎', 'dark-pulse': '恶之波动', 'night-slash': '暗袭要害',
+    tackle: '撞击', 'quick-attack': '电光一闪', 'hyper-beam': '破坏死光', 'giga-impact': '终极冲击',
+    'hyper-fang': '必杀门牙', 'body-slam': '泰山压顶', 'take-down': '猛撞', 'headbutt': '头锤',
+    'aurora-beam': '极光光线', 'sand-attack': '泼沙', 'mud-shot': '泥浆射击'
+  };
+
+  // 按威力分档的招式池：从精灵真实可学的招式里挑，保证每只精灵的技能都不一样
+  const MOVE_TIERS = {
+    ultimate: [
+      'thunder', 'fire-blast', 'hydro-pump', 'solar-beam', 'blizzard', 'hyper-beam', 'giga-impact',
+      'draco-meteor', 'overheat', 'frenzy-plant', 'blast-burn', 'hydro-cannon', 'volt-tackle',
+      'inferno', 'leaf-storm', 'stone-edge', 'focus-blast', 'brave-bird', 'sky-attack', 'megahorn',
+      'phantom-force', 'steel-beam', 'moonblast', 'psycho-boost', 'zap-cannon', 'close-combat'
+    ],
+    normal: [
+      'thunderbolt', 'flamethrower', 'surf', 'razor-leaf', 'sludge-bomb', 'shadow-ball', 'ice-beam',
+      'psychic', 'earthquake', 'rock-slide', 'aerial-ace', 'crunch', 'iron-head', 'dazzling-gleam',
+      'dragon-claw', 'bug-buzz', 'brick-break', 'hyper-fang', 'discharge', 'aurora-beam', 'heat-wave',
+      'aqua-tail', 'shadow-claw', 'flash-cannon', 'dark-pulse', 'earth-power', 'dragon-pulse'
+    ],
+    mini: [
+      'thunder-shock', 'ember', 'water-gun', 'bubble', 'vine-whip', 'poison-sting', 'tackle',
+      'scratch', 'quick-attack', 'confusion', 'gust', 'peck', 'rock-throw', 'mud-slap', 'lick',
+      'fairy-wind', 'metal-claw', 'bite', 'absorb', 'sand-attack', 'karate-chop', 'string-shot',
+      'icy-wind', 'ice-shard', 'aqua-jet', 'spark', 'shock-wave', 'wing-attack', 'bulldoze'
+    ]
+  };
+
+  // 招式数据拿不到时，按属性给一组默认招式
+  const TYPE_MOVES = {
+    electric: ['thunder-shock', 'thunderbolt', 'thunder'],
+    fire: ['ember', 'flamethrower', 'fire-blast'],
+    water: ['water-gun', 'surf', 'hydro-pump'],
+    grass: ['vine-whip', 'razor-leaf', 'solar-beam'],
+    ice: ['icy-wind', 'ice-beam', 'blizzard'],
+    poison: ['poison-sting', 'sludge-bomb', 'toxic'],
+    flying: ['gust', 'aerial-ace', 'brave-bird'],
+    psychic: ['confusion', 'psychic', 'psycho-boost'],
+    ghost: ['lick', 'shadow-ball', 'phantom-force'],
+    rock: ['rock-throw', 'rock-slide', 'stone-edge'],
+    ground: ['mud-slap', 'earth-power', 'earthquake'],
+    fighting: ['karate-chop', 'brick-break', 'focus-blast'],
+    bug: ['string-shot', 'bug-buzz', 'megahorn'],
+    dragon: ['dragon-breath', 'dragon-claw', 'draco-meteor'],
+    fairy: ['fairy-wind', 'dazzling-gleam', 'moonblast'],
+    steel: ['metal-claw', 'iron-head', 'steel-beam'],
+    dark: ['bite', 'crunch', 'dark-pulse'],
+    normal: ['tackle', 'body-slam', 'giga-impact']
+  };
+
+  function prettifyMove(slug) {
+    return String(slug || '')
+      .split('-')
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  }
+
+  function moveLabel(slug) {
+    return { en: slug, cn: MOVE_CN[slug] || prettifyMove(slug) };
+  }
+
+  function fallbackMoveSet(types) {
+    const primary = Array.isArray(types) && types.length ? types[0] : 'normal';
+    const pool = TYPE_MOVES[primary] || TYPE_MOVES.normal;
+    return {
+      mini: moveLabel(pool[0]),
+      normal: moveLabel(pool[1]),
+      ultimate: moveLabel(pool[2])
+    };
+  }
+
+  const detailCache = new Map();
+
+  function getDetail(id) {
+    const key = Number(id) || 25;
+    if (detailCache.has(key)) return detailCache.get(key);
+    const promise = fetch('https://pokeapi.co/api/v2/pokemon/' + key)
+      .then((response) => {
+        if (!response.ok) throw new Error('PokeAPI unavailable');
+        return response.json();
+      })
+      .catch(() => null);
+    detailCache.set(key, promise);
+    return promise;
+  }
+
+  function getTypes(id, name) {
+    const key = Number(id) || 25;
+    if (typeCache.has(key)) return typeCache.get(key);
+    const promise = getDetail(key)
+      .then((data) => {
+        if (!data) return fallbackTypes(key, name);
+        const types = (data.types || []).map((item) => item.type.name).slice(0, 2);
+        return types.length ? types : fallbackTypes(key, name);
+      })
+      .catch(() => fallbackTypes(key, name));
+    typeCache.set(key, promise);
+    return promise;
+  }
+
+  const moveCache = new Map();
+
+  function getMoves(id, name, types) {
+    const key = Number(id) || 25;
+    if (moveCache.has(key)) return moveCache.get(key);
+    const promise = Promise.all([getDetail(key), getTypes(key, name)])
+      .then(([data, resolvedTypes]) => {
+        if (!data) return fallbackMoveSet(resolvedTypes);
+        const known = new Set((data.moves || []).map((item) => item.move && item.move.name).filter(Boolean));
+        const pick = (tier) => MOVE_TIERS[tier].find((slug) => known.has(slug)) || null;
+        const fallback = fallbackMoveSet(resolvedTypes);
+        const build = (tier) => {
+          const slug = pick(tier);
+          return slug ? moveLabel(slug) : fallback[tier];
+        };
+        return { mini: build('mini'), normal: build('normal'), ultimate: build('ultimate') };
+      })
+      .catch(() => fallbackMoveSet(types));
+    moveCache.set(key, promise);
+    return promise;
+  }
+
+  window.PokemonCatalog = {
+    loadAll,
+    filter: filterPokemon,
+    generationOf,
+    spriteUrl,
+    artworkUrl,
+    getTypes,
+    getMoves,
+    moveLabel,
+    fallbackMoveSet,
+    fallback: FALLBACK,
+    cnNames: CN_NAMES
+  };
+
+  window.escapeHtml = function (value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  window.formatDate = function (timestamp) {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return '';
+    const now = new Date();
+    const sameDay = date.toDateString() === now.toDateString();
+    const time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return sameDay ? time : date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  };
+
+  const SPRITE_FALLBACK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">' +
+    '<ellipse cx="64" cy="72" rx="42" ry="40" fill="#ffd33f"/>' +
+    '<path d="M28 38 22 10l30 24zM100 38 106 10 76 34z" fill="#ffd33f"/>' +
+    '<circle cx="49" cy="66" r="7" fill="#282830"/><circle cx="79" cy="66" r="7" fill="#282830"/>' +
+    '<circle cx="36" cy="83" r="7" fill="#ef6a6a"/><circle cx="92" cy="83" r="7" fill="#ef6a6a"/>' +
+    '<path d="M58 82h12" stroke="#282830" stroke-width="4" stroke-linecap="round"/>' +
+    '</svg>'
+  );
+
+  window.applyPokemonSprite = function (image, url, id, preferArtwork) {
+    if (!image) return;
+    const pokemonId = id || 25;
+    const primary = url || spriteUrl(pokemonId);
+    const pixelMirror = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/' + pokemonId + '.png';
+    const art = artworkUrl(pokemonId);
+    const artMirror = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + pokemonId + '.png';
+    const candidates = preferArtwork
+      ? [art, artMirror, primary, pixelMirror]
+      : [primary, pixelMirror];
+    const unique = candidates.filter((candidate, index) => candidates.indexOf(candidate) === index);
+    let index = 0;
+    image.dataset.spriteKey = (preferArtwork ? 'art:' : 'pixel:') + pokemonId;
+    image.onerror = function () {
+      index += 1;
+      if (index < unique.length) {
+        image.src = unique[index];
+      } else {
+        image.onerror = null;
+        image.src = SPRITE_FALLBACK;
+      }
+    };
+    image.src = unique[0];
+  };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+
+  const stage = document.getElementById('pet-stage');
+  const sprite = document.getElementById('pet-sprite');
+  const bubble = document.getElementById('bubble');
+  const effects = document.getElementById('effects');
+  const moveFlash = document.getElementById('move-flash');
+  const moveRing = document.getElementById('move-ring');
+
+  const TYPE_SET = new Set([
+    'electric', 'fire', 'water', 'grass', 'poison', 'ice', 'flying', 'psychic',
+    'ghost', 'rock', 'ground', 'fighting', 'bug', 'dragon', 'fairy', 'steel', 'dark', 'normal'
+  ]);
+
+  const EFFECT_GLYPHS = {
+    electric: '✦', fire: '•', water: '○', grass: '❧', poison: '◌', ice: '◇',
+    flying: '⌇', psychic: '✧', ghost: '◍', rock: '◆', ground: '▪',
+    fighting: '✦', bug: '✱', dragon: '✧', fairy: '✦', steel: '◆', dark: '●', normal: '·'
+  };
+
+  let state = {
+    petId: 25,
+    petName: '皮卡丘',
+    spriteUrl: '',
+    petTypes: ['electric'],
+    scene: 'ground',
+    petAbilities: { ground: true, air: true, water: false, airStyle: 'hop' }
+  };
+  let bubbleTimer = null;
+  let lastEffectAt = 0;
+  let moveSet = null;
+  let moveSetFor = 0;
+  let lastMoveAt = 0;
+  let flashTimer = null;
+
+  function normalizeType(type) {
+    const value = String(type || '').toLowerCase();
+    return TYPE_SET.has(value) ? value : 'normal';
+  }
+
+  function currentTypes() {
+    const types = Array.isArray(state.petTypes) ? state.petTypes.map(normalizeType) : [];
+    return types.length ? types : ['normal'];
+  }
+
+  function currentScene() {
+    return ['ground', 'air', 'water'].includes(state.scene) ? state.scene : 'ground';
+  }
+
+  function effectDelay() {
+    const scene = currentScene();
+    if (scene === 'air') return 380;
+    if (scene === 'water') return 420;
+    return 650;
+  }
+
+  function spawnEffect() {
+    const types = currentTypes();
+    const type = types[Math.floor(Math.random() * types.length)];
+    const scene = currentScene();
+    const count = scene === 'air' ? 2 : 1;
+    const swimming = scene === 'water';
+
+    for (let i = 0; i < count; i += 1) {
+      const particle = document.createElement('span');
+      particle.className = 'effect-particle type-' + type;
+      particle.textContent = EFFECT_GLYPHS[type] || '✦';
+      particle.style.left = Math.round(84 + (Math.random() - 0.5) * 48) + 'px';
+      particle.style.top = Math.round((swimming ? 118 : 108) + (Math.random() - 0.5) * 28) + 'px';
+      particle.style.setProperty('--effect-dx', Math.round((Math.random() - 0.5) * 42 - (scene === 'air' ? 12 : 0)) + 'px');
+      particle.style.setProperty('--effect-dy', '-' + Math.round(18 + Math.random() * 26) + 'px');
+      particle.style.setProperty('--effect-rotate', Math.round(Math.random() * 120 - 60) + 'deg');
+      particle.style.setProperty('--effect-duration',
+        (scene === 'air' ? 0.65 : scene === 'water' ? 1.1 : 0.9) + 's');
+      effects.appendChild(particle);
+      setTimeout(() => particle.remove(), 1700);
+    }
+  }
+
+  setInterval(() => {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastEffectAt < effectDelay()) return;
+    lastEffectAt = now;
+    spawnEffect();
+  }, 90);
+
+  const MOVE_TIERS = {
+    mini: { count: 10, spread: 46, duration: 0.7, ring: false, flash: 'soft', shake: false },
+    normal: { count: 14, spread: 52, duration: 0.8, ring: true, flash: false, shake: true },
+    ultimate: { count: 26, spread: 70, duration: 1.2, ring: true, flash: true, shake: true }
+  };
+
+  function ensureMoveSet() {
+    const petId = state.petId || 25;
+    if (moveSetFor === petId) return;
+    moveSetFor = petId;
+    moveSet = null;
+    window.PokemonCatalog.getMoves(petId, state.petName, currentTypes())
+      .then((set) => {
+        if (moveSetFor === petId) moveSet = set;
+      })
+      .catch(() => {});
+  }
+
+  function resolveMove(tier) {
+    if (moveSet && moveSet[tier]) return moveSet[tier];
+    return window.PokemonCatalog.fallbackMoveSet(currentTypes())[tier];
+  }
+
+  function burstParticles(tier, type) {
+    const conf = MOVE_TIERS[tier] || MOVE_TIERS.mini;
+    for (let i = 0; i < conf.count; i += 1) {
+      const particle = document.createElement('span');
+      const angle = (Math.PI * 2 * i) / conf.count + (Math.random() - 0.5) * 0.42;
+      // 从身体边缘起飞，而不是从脸中间炸开，这样精灵本身始终看得见
+      const startRadius = 30 + Math.random() * 10;
+      const travel = conf.spread * (0.75 + Math.random() * 0.55);
+      particle.className = 'effect-particle burst type-' + type;
+      particle.textContent = EFFECT_GLYPHS[type] || '✦';
+      particle.style.left = Math.round(84 + Math.cos(angle) * startRadius) + 'px';
+      particle.style.top = Math.round(100 + Math.sin(angle) * startRadius) + 'px';
+      particle.style.setProperty('--burst-dx', Math.round(Math.cos(angle) * travel) + 'px');
+      particle.style.setProperty('--burst-dy', Math.round(Math.sin(angle) * travel) + 'px');
+      particle.style.setProperty('--burst-duration', (conf.duration * (0.85 + Math.random() * 0.4)).toFixed(2) + 's');
+      particle.style.animationDelay = Math.round(Math.random() * conf.duration * 180) + 'ms';
+      effects.appendChild(particle);
+      setTimeout(() => particle.remove(), conf.duration * 1600 + 700);
+    }
+  }
+
+  function playMove(payload) {
+    const tier = ['mini', 'normal', 'ultimate'].includes(payload && payload.tier) ? payload.tier : 'mini';
+    const now = Date.now();
+    if (now - lastMoveAt < 260) return;
+    lastMoveAt = now;
+
+    const conf = MOVE_TIERS[tier];
+    const types = currentTypes();
+    const type = types[Math.floor(Math.random() * types.length)];
+    const move = resolveMove(tier);
+
+    burstParticles(tier, type);
+
+    if (conf.ring) {
+      moveRing.className = 'move-ring type-' + type;
+      void moveRing.offsetWidth;
+      moveRing.classList.add('play');
+    }
+    if (conf.flash) {
+      clearTimeout(flashTimer);
+      moveFlash.className = 'move-flash type-' + type + (conf.flash === 'soft' ? ' soft' : '');
+      void moveFlash.offsetWidth;
+      moveFlash.classList.add('play');
+      flashTimer = setTimeout(() => moveFlash.classList.remove('play'), conf.flash === 'soft' ? 520 : 720);
+    }
+    if (conf.shake) {
+      stage.classList.remove('cast-shake');
+      void stage.offsetWidth;
+      stage.classList.add('cast-shake');
+      setTimeout(() => stage.classList.remove('cast-shake'), 640);
+    }
+    // mini 档只做视觉反馈：收灵感时已经有一句「接住啦」，再盖一层招式名会打架
+    if (move && tier !== 'mini') showBubble(state.petName + '使出了「' + move.cn + '」！');
+  }
+
+  function applyState(next) {
+    if (!next) return;
+    state = { ...state, ...next };
+    const scene = currentScene();
+    const airStyle = (state.petAbilities && state.petAbilities.airStyle) || 'hop';
+    stage.className = 'pet-stage scene-' + scene + ' air-' + airStyle + ' type-' + currentTypes()[0];
+    stage.dataset.type = currentTypes()[0];
+    stage.dataset.scene = scene;
+    const url = state.spriteUrl || window.PokemonCatalog.spriteUrl(25);
+    const petId = state.petId || 25;
+    if (sprite.dataset.spriteKey !== 'pixel:' + petId) {
+      window.applyPokemonSprite(sprite, url, petId);
+    }
+    ensureMoveSet();
+  }
+
+  function showBubble(text) {
+    const message = String(text || '').trim();
+    if (!message) return;
+    bubble.textContent = message;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3200);
+  }
+
+  window.IdeaBridge.onState(applyState);
+  window.IdeaBridge.onBubble(showBubble);
+  window.IdeaBridge.onMove(playMove);
+  window.IdeaBridge.getState().then(applyState);
+
+  let dragging = false;
+  let moved = false;
+  let lastX = 0;
+  let lastY = 0;
+  let startX = 0;
+  let startY = 0;
+
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    dragging = true;
+    moved = false;
+    lastX = startX = event.clientX;
+    lastY = startY = event.clientY;
+    stage.setPointerCapture(event.pointerId);
+  });
+
+  stage.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 4) moved = true;
+    if (moved) window.IdeaBridge.dragPet(dx, dy);
+  });
+
+  function endDrag(event) {
+    if (!dragging) return;
+    dragging = false;
+    if (stage.hasPointerCapture && stage.hasPointerCapture(event.pointerId)) {
+      stage.releasePointerCapture(event.pointerId);
+    }
+    if (!moved) {
+      window.IdeaBridge.showBoard();
+      window.IdeaBridge.bubble('想到什么？快记下来！');
+    }
+  }
+
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+})();
+
+</script>
+<script>
+
+    (function () {
+      var PRESETS = [
+        { id: 25, name: '皮卡丘', types: ['electric'] },
+        { id: 6, name: '喷火龙', types: ['fire', 'flying'] },
+        { id: 7, name: '杰尼龟', types: ['water'] },
+        { id: 150, name: '超梦', types: ['psychic'] },
+        { id: 133, name: '伊布', types: ['normal'] }
+      ];
+      var current = PRESETS[0];
+      var ideas = [];
+      var list = document.getElementById('ideas');
+      var input = document.getElementById('idea-input');
+
+      function renderIdeas() {
+        if (!ideas.length) {
+          list.innerHTML = '<li class="empty"><i></i>还没有灵感，写一句试试</li>';
+          return;
+        }
+        list.innerHTML = '';
+        ideas.forEach(function (text) {
+          var li = document.createElement('li');
+          li.innerHTML = '<i></i>';
+          li.appendChild(document.createTextNode(text));
+          list.appendChild(li);
+        });
+      }
+
+      function refreshMoves() {
+        window.PokemonCatalog.getMoves(current.id, current.name, current.types).then(function (set) {
+          ['mini', 'normal', 'ultimate'].forEach(function (tier) {
+            document.getElementById('mv-' + tier).textContent = set[tier].cn;
+          });
+        });
+      }
+
+      function setPet(preset) {
+        current = preset;
+        document.querySelectorAll('[data-pet]').forEach(function (btn) {
+          btn.classList.toggle('on', Number(btn.dataset.pet) === preset.id);
+        });
+        window.IdeaBridge.setState({
+          petId: preset.id,
+          petName: preset.name,
+          spriteUrl: window.PokemonCatalog.spriteUrl(preset.id),
+          petTypes: preset.types
+        }).then(function () {
+          refreshMoves();
+        });
+      }
+
+      document.querySelectorAll('[data-pet]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var preset = PRESETS.filter(function (p) { return p.id === Number(btn.dataset.pet); })[0];
+          if (preset) setPet(preset);
+        });
+      });
+
+      document.querySelectorAll('[data-tier]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          window.IdeaBridge.playMove(btn.dataset.tier);
+        });
+      });
+
+      function capture() {
+        var raw = input.value.trim();
+        if (!raw) {
+          window.IdeaBridge.bubble('写点什么再收呀');
+          input.focus();
+          return;
+        }
+        ideas.unshift(raw);
+        input.value = '';
+        renderIdeas();
+        // 与真实主进程的顺序一致：先「接住啦」气泡，再放 mini 技能
+        window.IdeaBridge.bubble('接住啦！这个灵感我先帮你收好。');
+        window.IdeaBridge.playMove('mini');
+      }
+
+      var loopTimer = null;
+      document.getElementById('loop').addEventListener('change', function (e) {
+        if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+        if (e.target.checked) {
+          window.IdeaBridge.playMove('mini');
+          loopTimer = setInterval(function () { window.IdeaBridge.playMove('mini'); }, 2600);
+        }
+      });
+
+      document.getElementById('capture-btn').addEventListener('click', capture);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') capture();
+      });
+
+      renderIdeas();
+      setPet(PRESETS[0]);
+
+      // ?shot=1&tier=mini —— 只留精灵，用于截图/录帧
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('shot') === '1') {
+        document.body.classList.add('shot');
+        var tier = params.get('tier') || 'mini';
+        setTimeout(function () { window.IdeaBridge.playMove(tier); }, 250);
+      }
+    })();
+
+</script>
+</body>
+</html>
