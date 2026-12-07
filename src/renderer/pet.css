@@ -1,0 +1,182 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 168px;
+  height: 176px;
+  overflow: hidden;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pet-stage {
+  position: relative;
+  width: 168px;
+  height: 176px;
+  cursor: grab;
+}
+
+.pet-stage:active { cursor: grabbing; }
+
+.pet-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 104px;
+  height: 104px;
+  transform: translateX(-50%);
+  animation: hop 1.45s ease-in-out infinite;
+  z-index: 2;
+}
+
+.pet-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 7px rgba(40, 32, 12, 0.22));
+  pointer-events: none;
+}
+
+.pet-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 58px;
+  height: 11px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(36, 32, 24, 0.18);
+  filter: blur(2px);
+  animation: shadow-pulse 1.45s ease-in-out infinite;
+}
+
+.bubble {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  max-width: 156px;
+  padding: 8px 11px;
+  border-radius: 14px 14px 14px 5px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(42, 51, 74, 0.08);
+  box-shadow: 0 8px 22px rgba(28, 35, 54, 0.16);
+  color: #293048;
+  font: 600 12px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: left;
+  opacity: 0;
+  transform: translate(-50%, 8px) scale(0.94);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+  z-index: 5;
+  overflow-wrap: anywhere;
+}
+
+.bubble.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.water {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 40px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(92, 190, 238, 0.35), rgba(66, 152, 226, 0.65));
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.water span {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 10px;
+  border-top: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  animation: wave 3.2s linear infinite;
+}
+
+.water span:nth-child(1) { top: 4px; }
+.water span:nth-child(2) { top: 14px; animation-duration: 4.1s; opacity: 0.7; }
+.water span:nth-child(3) { top: 25px; animation-duration: 2.7s; opacity: 0.5; }
+
+.dust {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  width: 30px;
+  height: 14px;
+  opacity: 0;
+}
+
+.dust i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(160, 138, 90, 0.5);
+  animation: puff 0.9s ease-out infinite;
+}
+
+.dust i:nth-child(2) { left: 9px; animation-delay: 0.25s; }
+.dust i:nth-child(3) { left: 18px; animation-delay: 0.5s; }
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: rgba(30, 36, 52, 0.62);
+  color: rgba(255, 255, 255, 0.92);
+  font: 500 9px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.pet-stage:hover .hint { opacity: 1; }
+
+.mode-idle .pet-wrap { animation-duration: 2.8s; }
+.mode-run .pet-wrap { animation-duration: 0.42s; }
+.mode-run .dust { opacity: 1; }
+.mode-swim .pet-wrap { bottom: 30px; animation: float 2.1s ease-in-out infinite; }
+.mode-swim .pet-shadow { opacity: 0; }
+.mode-swim .water { opacity: 1; transform: translateY(0); }
+.mode-swim .dust { opacity: 0; }
+
+@keyframes hop {
+  0%, 100% { transform: translate(-50%, 0) rotate(-1.5deg); }
+  50% { transform: translate(-50%, -5px) rotate(1.5deg); }
+}
+
+@keyframes shadow-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.2; }
+  50% { transform: translateX(-50%) scale(0.84); opacity: 0.12; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translate(-50%, 0) rotate(-2deg); }
+  50% { transform: translate(-50%, -4px) rotate(2deg); }
+}
+
+@keyframes wave {
+  from { transform: translateX(0); }
+  to { transform: translateX(25%); }
+}
+
+@keyframes puff {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0.6; }
+  100% { transform: translate(-18px, -10px) scale(1.4); opacity: 0; }
+}

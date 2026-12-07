@@ -1,0 +1,27 @@
+{
+  "name": "idea-critter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A macOS desktop companion that turns fleeting ideas into shipped things.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist:mac": "electron-builder --mac --arm64 --x64"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.riemannchow.ideacritter",
+    "productName": "IdeaCritter",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity"
+    }
+  }
+}

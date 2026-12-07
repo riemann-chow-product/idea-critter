@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IdeaCritter</title>
+  <link rel="stylesheet" href="board.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><img id="brand-sprite" alt=""></div>
+        <div class="brand-copy">
+          <div class="brand-line"><h1>IdeaCritter</h1><span class="badge">v0.1</span></div>
+          <p>把一闪而过的念头，养成本来就该有的样子</p>
+        </div>
+      </div>
+
+      <label class="quick-capture">
+        <span class="quick-icon">✦</span>
+        <input id="quick-input" type="text" maxlength="140" placeholder="随手记一个想法，支持 #标签…" autocomplete="off">
+        <button id="quick-add" type="button">收进想法池</button>
+      </label>
+
+      <div class="top-actions">
+        <button class="pet-chip" id="pet-chip" type="button" title="更换宠物">
+          <img id="chip-sprite" alt="">
+          <span><small>当前伙伴</small><b id="chip-name">皮卡丘</b></span>
+          <i>⌄</i>
+        </button>
+        <button class="ghost-btn" id="hide-board" type="button">回到桌面</button>
+      </div>
+    </header>
+
+    <section class="subbar">
+      <div class="mode-switch" aria-label="宠物状态">
+        <span class="mode-label">伙伴状态</span>
+        <button type="button" data-mode="idle">待命</button>
+        <button type="button" data-mode="walk" class="active">散步</button>
+        <button type="button" data-mode="run">奔跑</button>
+        <button type="button" data-mode="swim">游泳</button>
+      </div>
+      <div class="board-stats">
+        <div class="stat"><b id="stat-total">0</b><span>灵感总数</span></div>
+        <div class="stat"><b id="stat-doing">0</b><span>执行中</span></div>
+        <div class="stat"><b id="stat-done">0</b><span>已落地</span></div>
+        <div class="progress">
+          <div class="progress-head"><span>落地进度</span><b id="progress-text">0%</b></div>
+          <div class="progress-track"><i id="progress-bar"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="notice" id="notice" role="status"></div>
+
+    <main class="board">
+      <section class="column" data-status="idea">
+        <div class="column-head">
+          <span class="column-dot idea"></span>
+          <h2>前期想法</h2>
+          <span class="count" id="count-idea">0</span>
+          <button class="add-card" type="button" data-add="idea" aria-label="添加想法">+</button>
+        </div>
+        <p class="column-sub">先接住，不评判</p>
+        <div class="card-list" id="list-idea"></div>
+      </section>
+
+      <section class="column" data-status="doing">
+        <div class="column-head">
+          <span class="column-dot doing"></span>
+          <h2>执行中</h2>
+          <span class="count" id="count-doing">0</span>
+          <button class="add-card" type="button" data-add="doing" aria-label="添加执行中任务">+</button>
+        </div>
+        <p class="column-sub">正在被认真对待的事</p>
+        <div class="card-list" id="list-doing"></div>
+      </section>
+
+      <section class="column" data-status="done">
+        <div class="column-head">
+          <span class="column-dot done"></span>
+          <h2>已落地</h2>
+          <span class="count" id="count-done">0</span>
+          <button class="add-card" type="button" data-add="done" aria-label="添加已落地事项">+</button>
+        </div>
+        <p class="column-sub">给每一次完成留个记号</p>
+        <div class="card-list" id="list-done"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>拖拽卡片推进状态 · 数据只保存在这台 Mac</span>
+      <div>
+        <button class="link-btn" id="clear-demo" type="button">清空示例</button>
+        <button class="link-btn" id="open-picker" type="button">宠物设置</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="pet-modal" hidden>
+    <div class="modal pokedex" role="dialog" aria-modal="true" aria-labelledby="pokedex-title">
+      <header class="pokedex-head">
+        <div class="dex-light"><i></i></div>
+        <div class="pokedex-title">
+          <h2 id="pokedex-title">选择你的伙伴</h2>
+          <p>全国图鉴里，总有一只适合今天的你</p>
+        </div>
+        <button class="modal-close" id="close-pet" type="button" aria-label="关闭">×</button>
+      </header>
+      <div class="pokedex-body">
+        <div class="dex-toolbar">
+          <input id="pokemon-search" type="search" placeholder="搜索名字 / 全国图鉴编号…" autocomplete="off">
+          <div class="gen-filters" id="gen-filters"></div>
+        </div>
+        <div class="dex-status" id="dex-status">正在读取全国图鉴…</div>
+        <div class="pokemon-grid" id="pokemon-grid"></div>
+        <div class="dex-footer">
+          <button class="soft-btn" id="load-more" type="button">加载更多</button>
+          <span id="dex-count"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-modal" hidden>
+    <div class="modal edit-card" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <header class="edit-head">
+        <div><h2 id="edit-title">编辑卡片</h2><p>把想法写清楚一点，它才更容易落地</p></div>
+        <button class="modal-close" id="close-edit" type="button" aria-label="关闭">×</button>
+      </header>
+      <form id="edit-form">
+        <label>标题<input id="edit-name" type="text" maxlength="120" required placeholder="一句话说清这个想法"></label>
+        <label>备注<textarea id="edit-note" rows="4" maxlength="600" placeholder="补充背景、下一步、想验证的假设…"></textarea></label>
+        <div class="form-row">
+          <label>标签<input id="edit-tags" type="text" maxlength="120" placeholder="产品, 效率 #灵感"></label>
+          <label>优先级<select id="edit-priority"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select></label>
+        </div>
+        <label>状态<select id="edit-status"><option value="idea">前期想法</option><option value="doing">执行中</option><option value="done">已落地</option></select></label>
+        <div class="edit-actions">
+          <button class="danger-btn" id="delete-card" type="button">删除</button>
+          <div><button class="soft-btn" id="cancel-edit" type="button">取消</button><button class="primary-btn" type="submit">保存</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="board.js"></script>
+</body>
+</html>

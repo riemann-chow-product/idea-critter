@@ -1,0 +1,27 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  getState: () => ipcRenderer.invoke('app:get-state'),
+  setState: (patch) => ipcRenderer.invoke('app:set-state', patch),
+  dragPet: (dx, dy) => ipcRenderer.send('pet:drag', dx, dy),
+  bubble: (text) => ipcRenderer.send('pet:bubble', text),
+  showBoard: () => ipcRenderer.send('board:show'),
+  hideBoard: () => ipcRenderer.send('board:hide'),
+  openPicker: () => ipcRenderer.send('picker:open'),
+  quit: () => ipcRenderer.send('app:quit'),
+  onState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('app:state', listener);
+    return () => ipcRenderer.removeListener('app:state', listener);
+  },
+  onBubble: (callback) => {
+    const listener = (_event, text) => callback(text);
+    ipcRenderer.on('pet:bubble', listener);
+    return () => ipcRenderer.removeListener('pet:bubble', listener);
+  },
+  onPickerOpen: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('picker:open', listener);
+    return () => ipcRenderer.removeListener('picker:open', listener);
+  }
+});
