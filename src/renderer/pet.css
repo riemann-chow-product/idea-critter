@@ -119,9 +119,8 @@ html, body {
 .type-dark { --effect-color: #8b86a8; --effect-glow: rgba(139, 134, 168, 0.75); }
 .type-normal { --effect-color: #f0f0f0; --effect-glow: rgba(240, 240, 240, 0.7); }
 
-.mode-run .effect-particle { font-size: 16px; }
-.mode-swim .effect-particle { --effect-duration: 1.15s; }
-
+.scene-air .effect-particle { font-size: 15px; }
+.scene-water .effect-particle { --effect-duration: 1.15s; }
 .effect-particle.burst {
   font-size: 15px;
   animation: effect-burst var(--burst-duration, 0.8s) ease-out forwards;
@@ -261,13 +260,29 @@ html, body {
 
 .pet-stage:hover .hint { opacity: 1; }
 
-.mode-idle .pet-wrap { animation-duration: 2.8s; }
-.mode-run .pet-wrap { animation-duration: 0.42s; }
-.mode-run .dust { opacity: 1; }
-.mode-swim .pet-wrap { bottom: 30px; animation: float 2.1s ease-in-out infinite; }
-.mode-swim .pet-shadow { opacity: 0; }
-.mode-swim .water { opacity: 1; transform: translateY(0); }
-.mode-swim .dust { opacity: 0; }
+.scene-ground .pet-wrap { animation: hop 1.45s ease-in-out infinite; }
+.scene-ground .dust { opacity: 0; }
+
+.scene-air .pet-wrap { animation: fly 3.1s ease-in-out infinite; }
+.scene-air .pet-shadow { opacity: 0.1; transform: translateX(-50%) scale(0.62); animation: none; }
+.scene-air .dust { opacity: 0; }
+.scene-air.air-hop .pet-wrap { animation: flutter 1.15s ease-in-out infinite; }
+
+.scene-water .pet-wrap { bottom: -8px; animation: float 2.1s ease-in-out infinite; }
+.scene-water .pet-shadow { opacity: 0; }
+.scene-water .water { opacity: 1; transform: translateY(0); }
+.scene-water .dust { opacity: 0; }
+
+@keyframes fly {
+  0%, 100% { transform: translate(-50%, 0) rotate(-3deg); }
+  50% { transform: translate(-50%, -9px) rotate(3deg); }
+}
+
+@keyframes flutter {
+  0%, 100% { transform: translate(-50%, 0) scale(1, 1); }
+  35% { transform: translate(-50%, -7px) scale(0.97, 1.03); }
+  70% { transform: translate(-50%, -2px) scale(1.02, 0.98); }
+}
 
 @keyframes hop {
   0%, 100% { transform: translate(-50%, 0) rotate(-1.5deg); }

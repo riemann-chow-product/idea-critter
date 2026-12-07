@@ -20,12 +20,17 @@ const DEFAULT_STATE = {
   petName: '皮卡丘',
   spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
   petTypes: ['electric'],
-  mode: 'walk',
+  scene: 'ground',
   shortcut: DEFAULT_SHORTCUT,
   x: null,
   y: null,
   pendingIdeas: []
 };
+
+const SCENES = ['ground', 'air', 'water'];
+const SCENE_SPEED = { ground: 0.7, air: 1.05, water: 0.55 };
+const WATER_TYPES = ['water', 'ice'];
+const HOVER_TYPES = ['flying', 'psychic', 'ghost', 'dragon', 'fairy', 'bug'];
 
 let settings = { ...DEFAULT_STATE };
 let petWindow = null;
@@ -41,22 +46,48 @@ let boardReady = false;
 let pendingPickerOpen = false;
 let isQuitting = false;
 let shortcutActive = false;
+let sceneLockUntil = 0;
+let nextSceneSwitchAt = 0;
+let glideTimer = null;
+let dashUntil = 0;
 
 function settingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
 function loadSettings() {
+  let parsed = null;
   try {
-    const raw = fs.readFileSync(settingsPath(), 'utf8');
-    const parsed = JSON.parse(raw);
+    parsed = JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
     settings = { ...DEFAULT_STATE, ...parsed };
   } catch (_) {
     settings = { ...DEFAULT_STATE };
   }
+  // 0.0.3 及更早版本存的是 mode，迁移到 scene
+  if (!parsed || !SCENES.includes(parsed.scene)) {
+    settings.scene = parsed && parsed.mode === 'swim' ? 'water' : 'ground';
+  }
+  delete settings.mode;
   if (!Array.isArray(settings.petTypes)) settings.petTypes = ['normal'];
   if (!Array.isArray(settings.pendingIdeas)) settings.pendingIdeas = [];
   if (!settings.shortcut) settings.shortcut = DEFAULT_SHORTCUT;
+}
+
+function petAbilities(types) {
+  const list = Array.isArray(types) ? types : settings.petTypes || [];
+  const normalized = list.map((type) => String(type || '').toLowerCase());
+  return {
+    ground: true,
+    air: true,
+    water: normalized.some((type) => WATER_TYPES.includes(type)),
+    airStyle: normalized.some((type) => HOVER_TYPES.includes(type)) ? 'hover' : 'hop'
+  };
+}
+
+function sceneY(scene, work) {
+  if (scene === 'water') return work.y + work.height - PET_H - 14;
+  if (scene === 'air') return work.y + Math.round(work.height * 0.3);
+  return work.y + work.height - PET_H - 72;
 }
 
 function saveSettings() {
@@ -77,7 +108,7 @@ function createPetWindow() {
   const display = screen.getPrimaryDisplay();
   const work = display.workArea;
   const startX = Number.isFinite(settings.x) ? settings.x : work.x + work.width - PET_W - 80;
-  const startY = Number.isFinite(settings.y) ? settings.y : work.y + work.height - PET_H - 72;
+  const startY = Number.isFinite(settings.y) ? settings.y : sceneY(settings.scene, work);
 
   petWindow = new BrowserWindow({
     width: PET_W,
@@ -286,7 +317,12 @@ function ensurePetVisible() {
 }
 
 function publicState() {
-  return { ...settings, appVersion: app.getVersion(), shortcutActive };
+  return {
+    ...settings,
+    appVersion: app.getVersion(),
+    shortcutActive,
+    petAbilities: petAbilities()
+  };
 }
 
 function broadcastState() {
@@ -299,23 +335,85 @@ function broadcastState() {
   if (tray) tray.setContextMenu(buildTrayMenu());
 }
 
-function setMode(mode) {
-  if (!['idle', 'walk', 'run', 'swim'].includes(mode)) return;
-  settings.mode = mode;
-  if (mode === 'swim' && petWindow && !petWindow.isDestroyed()) {
-    const bounds = petWindow.getBounds();
-    const display = screen.getDisplayMatching(bounds);
-    const work = display.workArea;
-    const targetY = work.y + work.height - PET_H - 14;
-    petWindow.setPosition(bounds.x, targetY);
-    settings.y = targetY;
+function glideTo(targetX, targetY, duration) {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  const [startX, startY] = petWindow.getPosition();
+  const dx = Math.round(targetX) - startX;
+  const dy = Math.round(targetY) - startY;
+  if (!dx && !dy) return;
+  const span = duration || 340;
+  const startedAt = Date.now();
+  idleUntil = startedAt + span + 80;
+  if (glideTimer) clearInterval(glideTimer);
+  glideTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed()) {
+      clearInterval(glideTimer);
+      glideTimer = null;
+      return;
+    }
+    const t = Math.min(1, (Date.now() - startedAt) / span);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const nx = Math.round(startX + dx * eased);
+    const ny = Math.round(startY + dy * eased);
+    petWindow.setPosition(nx, ny);
+    settings.x = nx;
+    settings.y = ny;
+    if (t >= 1) {
+      clearInterval(glideTimer);
+      glideTimer = null;
+      persistSoon();
+    }
+  }, 16);
+}
+
+function setScene(scene, options) {
+  const opts = options || {};
+  if (!SCENES.includes(scene)) return false;
+  const abilities = petAbilities();
+  const target = abilities[scene] === false ? 'ground' : scene;
+  const changed = settings.scene !== target;
+  settings.scene = target;
+
+  const now = Date.now();
+  // 手动选过的场景锁三分钟，之后交还给精灵自己决定
+  if (!opts.auto) sceneLockUntil = now + 180000;
+  scheduleNextSceneSwitch(7000, 15000);
+
+  if (petWindow && !petWindow.isDestroyed()) {
+    const [x] = petWindow.getPosition();
+    const work = screen.getDisplayMatching(petWindow.getBounds()).workArea;
+    glideTo(x, sceneY(target, work), opts.auto ? 420 : 340);
   }
+
   saveSettings();
   broadcastState();
+  return changed;
+}
+
+function scheduleNextSceneSwitch(minDelay, maxDelay) {
+  const min = Number.isFinite(minDelay) ? minDelay : 6000;
+  const max = Number.isFinite(maxDelay) ? maxDelay : 12000;
+  nextSceneSwitchAt = Date.now() + min + Math.random() * (max - min);
+}
+
+function maybeSwitchScene(now) {
+  if (now < sceneLockUntil || now < nextSceneSwitchAt) return;
+  const abilities = petAbilities();
+  const pool = ['ground', 'air', 'air'];
+  if (abilities.water) pool.push('water');
+  const candidates = pool.filter((scene) => scene !== settings.scene);
+  // 三分之一的机会什么都不做，让它自己待一会儿
+  if (!candidates.length || Math.random() < 0.34) {
+    scheduleNextSceneSwitch(5000, 11000);
+    return;
+  }
+  const next = candidates[Math.floor(Math.random() * candidates.length)];
+  setScene(next, { auto: true });
 }
 
 function buildTrayMenu() {
-  const modeLabel = { idle: '原地待命', walk: '散步', run: '奔跑', swim: '游泳' }[settings.mode] || '散步';
+  const sceneLabel = { ground: '地上', air: '天上', water: '水里' }[settings.scene] || '地上';
+  const abilities = petAbilities();
   const shortcutLabel = formatShortcut(settings.shortcut);
   return Menu.buildFromTemplate([
     {
@@ -327,12 +425,17 @@ function buildTrayMenu() {
     { label: `当前伙伴：${settings.petName || '未选择'}`, enabled: false },
     { label: '宠物常驻桌面 · 已开启', enabled: false },
     {
-      label: `宠物状态：${modeLabel}`,
+      label: `它在哪：${sceneLabel}`,
       submenu: [
-        { label: '原地待命', type: 'radio', checked: settings.mode === 'idle', click: () => setMode('idle') },
-        { label: '散步', type: 'radio', checked: settings.mode === 'walk', click: () => setMode('walk') },
-        { label: '奔跑', type: 'radio', checked: settings.mode === 'run', click: () => setMode('run') },
-        { label: '游泳', type: 'radio', checked: settings.mode === 'swim', click: () => setMode('swim') }
+        { label: '地上', type: 'radio', checked: settings.scene === 'ground', click: () => setScene('ground') },
+        { label: '天上', type: 'radio', checked: settings.scene === 'air', click: () => setScene('air') },
+        {
+          label: abilities.water ? '水里' : '水里（这只精灵不会游泳）',
+          type: 'radio',
+          enabled: abilities.water,
+          checked: settings.scene === 'water',
+          click: () => setScene('water')
+        }
       ]
     },
     { label: '换一只宠物', click: requestPickerOpen },
@@ -342,10 +445,7 @@ function buildTrayMenu() {
       const display = screen.getDisplayMatching(petWindow.getBounds());
       const work = display.workArea;
       const x = work.x + work.width - PET_W - 80;
-      const y = work.y + work.height - PET_H - (settings.mode === 'swim' ? 14 : 72);
-      petWindow.setPosition(x, y);
-      settings.x = x;
-      settings.y = y;
+      glideTo(x, sceneY(settings.scene, work), 300);
       saveSettings();
     } },
     { type: 'separator' },
@@ -360,7 +460,7 @@ function createTray() {
   tray.on('click', showBoard);
 }
 
-function clampPetPosition(x, y) {
+function clampPetPosition(x, y, freeY) {
   if (!petWindow || petWindow.isDestroyed()) return { x, y, blocked: false };
   const display = screen.getDisplayMatching({ x, y, width: PET_W, height: PET_H });
   const work = display.workArea;
@@ -371,17 +471,25 @@ function clampPetPosition(x, y) {
     blocked = true;
     direction = x < work.x ? 1 : -1;
   }
-  if (settings.mode === 'swim') {
-    const laneY = work.y + work.height - PET_H - 14;
-    nextY = Math.min(nextY, laneY);
+  if (!freeY) {
+    if (settings.scene === 'air') {
+      const top = work.y + Math.round(work.height * 0.12);
+      const bottom = work.y + Math.round(work.height * 0.58);
+      nextY = Math.max(top, Math.min(nextY, bottom));
+    } else {
+      // 地面和水面是一条线：离开就慢慢落回去，不硬跳
+      const target = sceneY(settings.scene, work);
+      const diff = target - nextY;
+      nextY = Math.abs(diff) <= 3 ? target : nextY + Math.sign(diff) * 3;
+    }
   }
   return { x: Math.round(nextX), y: Math.round(nextY), blocked };
 }
 
-function movePet(dx, dy) {
+function movePet(dx, dy, freeY) {
   if (!petWindow || petWindow.isDestroyed()) return false;
   const [x, y] = petWindow.getPosition();
-  const next = clampPetPosition(x + dx, y + dy);
+  const next = clampPetPosition(x + dx, y + dy, freeY);
   petWindow.setPosition(next.x, next.y);
   settings.x = next.x;
   settings.y = next.y;
@@ -392,12 +500,16 @@ function movePet(dx, dy) {
 function startMovementLoop() {
   setInterval(() => {
     if (!petWindow || petWindow.isDestroyed()) return;
-    if (settings.mode === 'idle' || Date.now() < idleUntil) return;
     const now = Date.now();
-    const speed = settings.mode === 'run' ? 2.6 : settings.mode === 'swim' ? 1.1 : 0.7;
+    if (now < idleUntil) return;
+    maybeSwitchScene(now);
+    if (glideTimer) return;
+    const scene = settings.scene;
+    const speed = (SCENE_SPEED[scene] || 0.7) * (now < dashUntil ? 3.2 : 1);
     const dx = speed * direction;
-    const dy = settings.mode === 'swim' ? Math.sin(now / 360) * 0.7 : 0;
+    const dy = scene === 'air' ? Math.sin(now / 620) * 0.45 : 0;
     if (movePet(dx, dy)) idleUntil = now + 400;
+    if (Math.random() < 0.0009) dashUntil = now + 900 + Math.random() * 700;
   }, 33);
 }
 
@@ -406,7 +518,7 @@ function startPetWatchdog() {
     ensurePetVisible();
     if (petWindow && !petWindow.isDestroyed()) {
       const [x, y] = petWindow.getPosition();
-      const next = clampPetPosition(x, y);
+      const next = clampPetPosition(x, y, Date.now() < idleUntil);
       if (next.x !== x || next.y !== y) petWindow.setPosition(next.x, next.y);
     }
   }, 1500);
@@ -461,7 +573,7 @@ function registerIpc() {
 
   ipcMain.handle('app:set-state', (_event, patch) => {
     if (!patch || typeof patch !== 'object') return publicState();
-    const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes', 'mode'];
+    const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes'];
     allowed.forEach((key) => {
       if (patch[key] !== undefined) settings[key] = patch[key];
     });
@@ -471,7 +583,7 @@ function registerIpc() {
       registerShortcut(patch.shortcut);
     }
 
-    if (patch.mode) setMode(patch.mode);
+    if (patch.scene && patch.scene !== settings.scene) setScene(patch.scene);
     else {
       saveSettings();
       broadcastState();
@@ -487,7 +599,7 @@ function registerIpc() {
   ipcMain.on('pet:drag', (_event, dx, dy) => {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     idleUntil = Date.now() + 1200;
-    movePet(dx, dy);
+    movePet(dx, dy, true);
   });
 
   ipcMain.on('pet:bubble', (_event, text) => {
@@ -513,6 +625,8 @@ app.whenReady().then(() => {
   createPetWindow();
   createBoardWindow();
   createQuickWindow();
+  // 先在自己该在的场景里待一会儿，再开始到处串
+  scheduleNextSceneSwitch(6000, 12000);
   startMovementLoop();
   startPetWatchdog();
   saveTimer = setInterval(() => {
@@ -540,5 +654,6 @@ app.on('before-quit', () => {
   globalShortcut.unregisterAll();
   if (saveTimer) clearInterval(saveTimer);
   if (watchdogTimer) clearInterval(watchdogTimer);
+  if (glideTimer) clearInterval(glideTimer);
   if (dirty) saveSettings();
 });
