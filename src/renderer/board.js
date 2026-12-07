@@ -76,12 +76,48 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(ideas));
   }
 
-  function notify(message) {
+  function notify(message, action) {
     const notice = $('notice');
     notice.textContent = message;
+    if (action && action.run) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'notice-action';
+      button.textContent = action.label || '撤销';
+      button.addEventListener('click', () => {
+        notice.classList.remove('show');
+        clearTimeout(noticeTimer);
+        action.run();
+      });
+      notice.appendChild(button);
+      notice.classList.add('has-action');
+    } else {
+      notice.classList.remove('has-action');
+    }
     notice.classList.add('show');
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => notice.classList.remove('show'), 2400);
+    noticeTimer = setTimeout(() => notice.classList.remove('show'), action ? 6000 : 2400);
+  }
+
+  function deleteIdea(id) {
+    const index = ideas.findIndex((item) => item.id === id);
+    if (index < 0) return null;
+    const [removed] = ideas.splice(index, 1);
+    saveIdeas();
+    renderBoard();
+    const clean = removed.title.replace(/[「」]/g, '').trim();
+    const label = clean.length > 12 ? clean.slice(0, 12) + '…' : clean;
+    notify('已删除「' + label + '」', {
+      label: '撤销',
+      run: () => {
+        const at = Math.min(index, ideas.length);
+        ideas.splice(at, 0, removed);
+        saveIdeas();
+        renderBoard();
+        notify('已恢复这张卡片');
+      }
+    });
+    return removed;
   }
 
   function speak(message) {
@@ -118,6 +154,7 @@
     const demoTag = idea.demo ? '<span class="tag demo">示例</span>' : '';
 
     card.innerHTML =
+      '<button class="card-del" type="button" aria-label="删除这张卡片" title="删除">×</button>' +
       '<h3>' + esc(idea.title || '未命名想法') + '</h3>' +
       (idea.note ? '<p class="note">' + esc(idea.note) + '</p>' : '') +
       '<div class="tags">' + tags + demoTag + '</div>' +
@@ -125,6 +162,15 @@
         '<span class="priority-label"><i></i>' + (PRIORITY_LABEL[idea.priority] || PRIORITY_LABEL.medium) + '</span>' +
         '<span>' + esc(window.formatDate(idea.updatedAt || idea.createdAt)) + '</span>' +
       '</div>';
+
+    const removeButton = card.querySelector('.card-del');
+    removeButton.addEventListener('pointerdown', (event) => event.stopPropagation());
+    removeButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      deleteIdea(idea.id);
+    });
+    removeButton.addEventListener('dragstart', (event) => event.preventDefault());
 
     card.addEventListener('click', () => {
       if (suppressClick) return;
@@ -332,12 +378,9 @@
 
     $('delete-card').addEventListener('click', () => {
       if (!editingId) return;
-      if (!window.confirm('确定删除这张卡片吗？')) return;
-      ideas = ideas.filter((item) => item.id !== editingId);
-      saveIdeas();
-      renderBoard();
+      const id = editingId;
       closeEditor();
-      notify('卡片已删除');
+      deleteIdea(id);
     });
 
     $('edit-form').addEventListener('submit', (event) => {
