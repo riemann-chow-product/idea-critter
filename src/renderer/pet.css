@@ -15,10 +15,11 @@ html, body {
   position: relative;
   width: 168px;
   height: 176px;
-  cursor: grab;
+  cursor: default;
 }
 
-.pet-stage:active { cursor: grabbing; }
+.pet-stage.awake { cursor: grab; }
+.pet-stage.awake:active { cursor: grabbing; }
 
 .pet-wrap {
   position: absolute;
@@ -265,7 +266,21 @@ html, body {
   pointer-events: none;
 }
 
-.pet-stage:hover .hint { opacity: 1; }
+.pet-stage.awake .hint { opacity: 1; }
+
+.pet-stage .pet-wrap::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px dashed rgba(90, 110, 160, 0.42);
+  border-radius: 26px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.pet-stage.awake .pet-wrap::after { opacity: 1; }
 
 .scene-ground .pet-wrap { animation: hop 1.45s ease-in-out infinite; }
 .scene-ground .dust { opacity: 0; }

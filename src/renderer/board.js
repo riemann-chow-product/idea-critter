@@ -436,6 +436,11 @@
       window.applyPokemonSprite(chipSprite, url, petId, true);
     }
     $('chip-name').textContent = petState.petName || '未选择';
+    const focusToggle = $('focus-toggle');
+    if (focusToggle) {
+      focusToggle.classList.toggle('active', !!petState.focusMode);
+      focusToggle.title = petState.focusMode ? '已开启：精灵停住，完全不挡点击' : '让它停住，完全不挡点击';
+    }
     const abilities = petState.petAbilities || { ground: true, air: true, water: false };
     document.querySelectorAll('[data-scene]').forEach((button) => {
       const scene = button.dataset.scene;
@@ -468,6 +473,17 @@
         });
       });
     });
+
+    const focusToggle = $('focus-toggle');
+    if (focusToggle) {
+      focusToggle.addEventListener('click', () => {
+        const next = !petState.focusMode;
+        window.IdeaBridge.setState({ focusMode: next }).then((state) => {
+          applyPetState(state);
+          speak(next ? '好，我就待着不动了。' : '我又活过来啦。');
+        });
+      });
+    }
 
     $('pet-chip').addEventListener('click', openPicker);
     $('open-picker').addEventListener('click', openPicker);

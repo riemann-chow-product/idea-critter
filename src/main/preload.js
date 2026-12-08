@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   captureIdea: (payload) => ipcRenderer.send('idea:quick-add', payload),
   hideQuick: () => ipcRenderer.send('quick:hide'),
   dragPet: (dx, dy) => ipcRenderer.send('pet:drag', dx, dy),
+  dragStart: () => ipcRenderer.send('pet:drag-start'),
+  dragEnd: () => ipcRenderer.send('pet:drag-end'),
   bubble: (text) => ipcRenderer.send('pet:bubble', text),
   playMove: (tier) => ipcRenderer.send('pet:move', { tier }),
   showBoard: () => ipcRenderer.send('board:show'),
@@ -36,6 +38,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const listener = (_event, payload) => callback(payload || {});
     ipcRenderer.on('pet:move', listener);
     return () => ipcRenderer.removeListener('pet:move', listener);
+  },
+  onAwake: (callback) => {
+    const listener = (_event, awake) => callback(!!awake);
+    ipcRenderer.on('pet:awake', listener);
+    return () => ipcRenderer.removeListener('pet:awake', listener);
   },
   onPickerOpen: (callback) => {
     const listener = () => callback();

@@ -22,10 +22,11 @@ html, body {
   position: relative;
   width: 168px;
   height: 176px;
-  cursor: grab;
+  cursor: default;
 }
 
-.pet-stage:active { cursor: grabbing; }
+.pet-stage.awake { cursor: grab; }
+.pet-stage.awake:active { cursor: grabbing; }
 
 .pet-wrap {
   position: absolute;
@@ -272,7 +273,21 @@ html, body {
   pointer-events: none;
 }
 
-.pet-stage:hover .hint { opacity: 1; }
+.pet-stage.awake .hint { opacity: 1; }
+
+.pet-stage .pet-wrap::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px dashed rgba(90, 110, 160, 0.42);
+  border-radius: 26px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.pet-stage.awake .pet-wrap::after { opacity: 1; }
 
 .scene-ground .pet-wrap { animation: hop 1.45s ease-in-out infinite; }
 .scene-ground .dust { opacity: 0; }
@@ -455,7 +470,7 @@ html, body {
         <img id="pet-sprite" alt="idea pet" draggable="false">
         <div class="dust" aria-hidden="true"><i></i><i></i><i></i></div>
       </div>
-      <div class="hint">拖我 · 点我记录</div>
+      <div class="hint">停一下就能抓我 · 点我记录</div>
     </div>
         </div>
       </div>
@@ -527,6 +542,7 @@ html, body {
   const localIdeaListeners = [];
   const localQuickFocusListeners = [];
   const localMoveListeners = [];
+  const localAwakeListeners = [];
 
   function emitLocalState() {
     localStateListeners.forEach((fn) => fn({ ...localState }));
@@ -584,6 +600,12 @@ html, body {
     dragPet(dx, dy) {
       if (hasElectron) window.electronAPI.dragPet(dx, dy);
     },
+    dragStart() {
+      if (hasElectron) window.electronAPI.dragStart();
+    },
+    dragEnd() {
+      if (hasElectron) window.electronAPI.dragEnd();
+    },
     bubble(text) {
       if (hasElectron) {
         window.electronAPI.bubble(text);
@@ -601,6 +623,14 @@ html, body {
       return () => {
         const index = localMoveListeners.indexOf(callback);
         if (index >= 0) localMoveListeners.splice(index, 1);
+      };
+    },
+    onAwake(callback) {
+      if (hasElectron) return window.electronAPI.onAwake(callback);
+      localAwakeListeners.push(callback);
+      return () => {
+        const index = localAwakeListeners.indexOf(callback);
+        if (index >= 0) localAwakeListeners.splice(index, 1);
       };
     },
     onBubble(callback) {
@@ -1191,10 +1221,20 @@ html, body {
     bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3200);
   }
 
+  function setAwake(awake) {
+    stage.classList.toggle('awake', !!awake);
+  }
+
   window.IdeaBridge.onState(applyState);
   window.IdeaBridge.onBubble(showBubble);
   window.IdeaBridge.onMove(playMove);
+  window.IdeaBridge.onAwake(setAwake);
   window.IdeaBridge.getState().then(applyState);
+
+  if (!window.IdeaBridge.hasElectron) {
+    stage.addEventListener('pointerenter', () => setAwake(true));
+    stage.addEventListener('pointerleave', () => setAwake(false));
+  }
 
   let dragging = false;
   let moved = false;
@@ -1209,6 +1249,7 @@ html, body {
     moved = false;
     lastX = startX = event.clientX;
     lastY = startY = event.clientY;
+    window.IdeaBridge.dragStart();
     stage.setPointerCapture(event.pointerId);
   });
 
@@ -1225,6 +1266,7 @@ html, body {
   function endDrag(event) {
     if (!dragging) return;
     dragging = false;
+    window.IdeaBridge.dragEnd();
     if (stage.hasPointerCapture && stage.hasPointerCapture(event.pointerId)) {
       stage.releasePointerCapture(event.pointerId);
     }
