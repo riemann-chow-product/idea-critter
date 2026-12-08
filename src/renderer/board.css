@@ -189,6 +189,11 @@ button { cursor: pointer; }
 }
 .mode-switch button.active::before { background: #fff; opacity: 1; }
 
+.mode-switch #focus-toggle { margin-left: 6px; --mode-color: #ef8b52; --mode-shadow: rgba(239, 139, 82, 0.3); }
+.mode-switch #focus-toggle::before { display: none; }
+.mode-switch #focus-toggle.active { background: #ef8b52; color: #fff; }
+.mode-switch #focus-toggle.active::before { display: none; }
+
 .board-stats { display: flex; align-items: center; gap: 22px; }
 .stat { display: flex; align-items: baseline; gap: 5px; }
 .stat b { font-size: 17px; font-weight: 800; }

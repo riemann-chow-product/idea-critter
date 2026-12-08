@@ -21,6 +21,7 @@ const DEFAULT_STATE = {
   spriteUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
   petTypes: ['electric'],
   scene: 'ground',
+  focusMode: false,
   shortcut: DEFAULT_SHORTCUT,
   x: null,
   y: null,
@@ -31,6 +32,12 @@ const SCENES = ['ground', 'air', 'water'];
 const SCENE_SPEED = { ground: 0.7, air: 1.05, water: 0.55 };
 const WATER_TYPES = ['water', 'ice'];
 const HOVER_TYPES = ['flying', 'psychic', 'ghost', 'dragon', 'fairy', 'bug'];
+
+// 交互：默认整扇窗口穿透，光标主动停在精灵本体上才临时接管点击
+const HOVER_DELAY = 220;
+const HOVER_ENTER_PAD = 4;
+const HOVER_EXIT_PAD = 16;
+const DRAG_RELEASE_GRACE = 450;
 
 let settings = { ...DEFAULT_STATE };
 let petWindow = null;
@@ -50,6 +57,14 @@ let sceneLockUntil = 0;
 let nextSceneSwitchAt = 0;
 let glideTimer = null;
 let dashUntil = 0;
+let hoverTimer = null;
+let pointerInteractive = false;
+let pointerOnBody = false;
+let pointerEnteredAt = 0;
+let lastCursor = null;
+let lastCursorMovedAt = 0;
+let dragging = false;
+let dragGraceUntil = 0;
 
 function settingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -71,6 +86,7 @@ function loadSettings() {
   if (!Array.isArray(settings.petTypes)) settings.petTypes = ['normal'];
   if (!Array.isArray(settings.pendingIdeas)) settings.pendingIdeas = [];
   if (!settings.shortcut) settings.shortcut = DEFAULT_SHORTCUT;
+  if (settings.focusMode) idleUntil = Date.now() + 24 * 60 * 60 * 1000;
 }
 
 function petAbilities(types) {
@@ -136,6 +152,11 @@ function createPetWindow() {
 
   petWindow.setAlwaysOnTop(true, 'screen-saver');
   petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // 关键：默认整扇窗口不接收点击，底下的应用该怎么用怎么用
+  pointerInteractive = false;
+  pointerOnBody = false;
+  pointerEnteredAt = 0;
+  petWindow.setIgnoreMouseEvents(true);
   petWindow.loadFile(PET_HTML);
   petWindow.show();
   if (isDev) petWindow.webContents.openDevTools({ mode: 'detach' });
@@ -439,6 +460,12 @@ function buildTrayMenu() {
       ]
     },
     { label: '换一只宠物', click: requestPickerOpen },
+    {
+      label: settings.focusMode ? '专注模式 · 已开启（点此关闭）' : '专注模式（让它停住，不挡点击）',
+      type: 'checkbox',
+      checked: !!settings.focusMode,
+      click: () => setFocusMode(!settings.focusMode)
+    },
     { label: '显示 / 复位桌面宠物', click: () => {
       ensurePetVisible();
       if (!petWindow || petWindow.isDestroyed()) return;
@@ -451,6 +478,23 @@ function buildTrayMenu() {
     { type: 'separator' },
     { label: '退出 IdeaCritter', click: quitApp }
   ]);
+}
+
+function setFocusMode(on) {
+  settings.focusMode = !!on;
+  if (settings.focusMode) {
+    idleUntil = Date.now() + 24 * 60 * 60 * 1000;
+    if (glideTimer) {
+      clearInterval(glideTimer);
+      glideTimer = null;
+    }
+    setPointerInteractive(false);
+  } else {
+    idleUntil = 0;
+    scheduleNextSceneSwitch(3000, 8000);
+  }
+  saveSettings();
+  broadcastState();
 }
 
 function createTray() {
@@ -500,6 +544,7 @@ function movePet(dx, dy, freeY) {
 function startMovementLoop() {
   setInterval(() => {
     if (!petWindow || petWindow.isDestroyed()) return;
+    if (settings.focusMode) return;
     const now = Date.now();
     if (now < idleUntil) return;
     maybeSwitchScene(now);
@@ -522,6 +567,75 @@ function startPetWatchdog() {
       if (next.x !== x || next.y !== y) petWindow.setPosition(next.x, next.y);
     }
   }, 1500);
+}
+
+function setPointerInteractive(next) {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  if (pointerInteractive === next) return;
+  pointerInteractive = next;
+  // forward: true 让光标移动事件仍能送到渲染层，方便画「可点」提示
+  petWindow.setIgnoreMouseEvents(!next, { forward: true });
+  if (petWindow.webContents && !petWindow.webContents.isDestroyed()) {
+    petWindow.webContents.send('pet:awake', next);
+  }
+}
+
+function cursorOnPetBody(cursor, pad) {
+  if (!petWindow || petWindow.isDestroyed() || !cursor) return false;
+  const [x, y] = petWindow.getPosition();
+  // 精灵本体是 104×104，水平居中；地面/天上距底 24px，水里是 -8px（会被窗口裁掉一截）
+  const left = x + (PET_W - 104) / 2;
+  const top = y + (settings.scene === 'water' ? PET_H + 8 - 104 : PET_H - 24 - 104);
+  return cursor.x >= left - pad && cursor.x <= left + 104 + pad &&
+    cursor.y >= top - pad && cursor.y <= top + 104 + pad;
+}
+
+function startHoverWatcher() {
+  hoverTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed()) return;
+    const now = Date.now();
+
+    if (settings.focusMode) {
+      if (pointerInteractive) setPointerInteractive(false);
+      return;
+    }
+
+    if (dragging || now < dragGraceUntil) {
+      if (!pointerInteractive) setPointerInteractive(true);
+      pointerOnBody = true;
+      return;
+    }
+    // 宽限期结束就收回交互权：光标没再动过的话，必须重新「停一下」才能唤醒
+    if (dragGraceUntil) {
+      dragGraceUntil = 0;
+      pointerOnBody = false;
+      pointerEnteredAt = 0;
+      setPointerInteractive(false);
+      return;
+    }
+
+    const cursor = screen.getCursorScreenPoint();
+    const moved = Boolean(cursor) && (!lastCursor || cursor.x !== lastCursor.x || cursor.y !== lastCursor.y);
+    if (moved) {
+      lastCursor = { x: cursor.x, y: cursor.y };
+      lastCursorMovedAt = now;
+    }
+
+    const onBody = cursorOnPetBody(cursor, pointerOnBody ? HOVER_EXIT_PAD : HOVER_ENTER_PAD);
+    if (onBody !== pointerOnBody) {
+      pointerOnBody = onBody;
+      if (!onBody) {
+        pointerEnteredAt = 0;
+        setPointerInteractive(false);
+      }
+    }
+
+    if (!pointerOnBody || pointerInteractive) return;
+    // 精灵自己走到静止光标下面不算「你在找它」：必须是光标真的移动到它身上
+    if (moved && !pointerEnteredAt) pointerEnteredAt = now;
+    if (!pointerEnteredAt || now - pointerEnteredAt < HOVER_DELAY) return;
+    setPointerInteractive(true);
+  }, 60);
 }
 
 function makeIdea(payload) {
@@ -574,6 +688,9 @@ function registerIpc() {
   ipcMain.handle('app:set-state', (_event, patch) => {
     if (!patch || typeof patch !== 'object') return publicState();
     const previousPetId = settings.petId;
+    if (patch.focusMode !== undefined && !!patch.focusMode !== !!settings.focusMode) {
+      setFocusMode(patch.focusMode);
+    }
     const allowed = ['petId', 'petName', 'spriteUrl', 'petTypes'];
     allowed.forEach((key) => {
       if (patch[key] !== undefined) settings[key] = patch[key];
@@ -608,6 +725,19 @@ function registerIpc() {
     movePet(dx, dy, true);
   });
 
+  ipcMain.on('pet:drag-start', () => {
+    dragging = true;
+    setPointerInteractive(true);
+  });
+
+  ipcMain.on('pet:drag-end', () => {
+    if (!dragging) return;
+    dragging = false;
+    // 松手后短暂保留交互，免得「点了却穿透」；之后 watchdog 会交给悬停逻辑
+    dragGraceUntil = Date.now() + DRAG_RELEASE_GRACE;
+    pointerEnteredAt = 0;
+  });
+
   ipcMain.on('pet:bubble', (_event, text) => {
     if (!petWindow || petWindow.isDestroyed()) return;
     petWindow.webContents.send('pet:bubble', String(text || '').slice(0, 90));
@@ -635,6 +765,7 @@ app.whenReady().then(() => {
   scheduleNextSceneSwitch(6000, 12000);
   startMovementLoop();
   startPetWatchdog();
+  startHoverWatcher();
   saveTimer = setInterval(() => {
     if (dirty) saveSettings();
   }, 4000);
@@ -660,6 +791,7 @@ app.on('before-quit', () => {
   globalShortcut.unregisterAll();
   if (saveTimer) clearInterval(saveTimer);
   if (watchdogTimer) clearInterval(watchdogTimer);
+  if (hoverTimer) clearInterval(hoverTimer);
   if (glideTimer) clearInterval(glideTimer);
   if (dirty) saveSettings();
 });

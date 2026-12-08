@@ -190,10 +190,20 @@
     bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3200);
   }
 
+  function setAwake(awake) {
+    stage.classList.toggle('awake', !!awake);
+  }
+
   window.IdeaBridge.onState(applyState);
   window.IdeaBridge.onBubble(showBubble);
   window.IdeaBridge.onMove(playMove);
+  window.IdeaBridge.onAwake(setAwake);
   window.IdeaBridge.getState().then(applyState);
+
+  if (!window.IdeaBridge.hasElectron) {
+    stage.addEventListener('pointerenter', () => setAwake(true));
+    stage.addEventListener('pointerleave', () => setAwake(false));
+  }
 
   let dragging = false;
   let moved = false;
@@ -208,6 +218,7 @@
     moved = false;
     lastX = startX = event.clientX;
     lastY = startY = event.clientY;
+    window.IdeaBridge.dragStart();
     stage.setPointerCapture(event.pointerId);
   });
 
@@ -224,6 +235,7 @@
   function endDrag(event) {
     if (!dragging) return;
     dragging = false;
+    window.IdeaBridge.dragEnd();
     if (stage.hasPointerCapture && stage.hasPointerCapture(event.pointerId)) {
       stage.releasePointerCapture(event.pointerId);
     }

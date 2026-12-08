@@ -33,6 +33,7 @@
   const localIdeaListeners = [];
   const localQuickFocusListeners = [];
   const localMoveListeners = [];
+  const localAwakeListeners = [];
 
   function emitLocalState() {
     localStateListeners.forEach((fn) => fn({ ...localState }));
@@ -90,6 +91,12 @@
     dragPet(dx, dy) {
       if (hasElectron) window.electronAPI.dragPet(dx, dy);
     },
+    dragStart() {
+      if (hasElectron) window.electronAPI.dragStart();
+    },
+    dragEnd() {
+      if (hasElectron) window.electronAPI.dragEnd();
+    },
     bubble(text) {
       if (hasElectron) {
         window.electronAPI.bubble(text);
@@ -107,6 +114,14 @@
       return () => {
         const index = localMoveListeners.indexOf(callback);
         if (index >= 0) localMoveListeners.splice(index, 1);
+      };
+    },
+    onAwake(callback) {
+      if (hasElectron) return window.electronAPI.onAwake(callback);
+      localAwakeListeners.push(callback);
+      return () => {
+        const index = localAwakeListeners.indexOf(callback);
+        if (index >= 0) localAwakeListeners.splice(index, 1);
       };
     },
     onBubble(callback) {
