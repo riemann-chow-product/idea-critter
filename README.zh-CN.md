@@ -4,7 +4,7 @@
 
 桌面上的小精灵，帮你把一闪而过的想法养成真正落地的东西。
 
-> 当前版本：**v0.0.4** · 基于 Electron，面向 macOS · [下载最新版本](https://github.com/riemann-chow-product/idea-critter/releases/latest)
+> 当前版本：**v0.0.5** · 基于 Electron，面向 macOS · [下载最新版本](https://github.com/riemann-chow-product/idea-critter/releases/latest)
 
 ## 已实现
 
@@ -36,6 +36,8 @@ npm run dist:mac
 ```
 
 打包产物会输出到 `dist/`。
+
+不想启动 Electron 也能看技能？用浏览器打开 `demo/move-demo.html`，它内联了真实的 `pet.js` 和 `pet.css`。输入一句灵感点「收进想法池」触发 mini，或用三个按钮直接放技能。加 `?shot=1&tier=ultimate` 可进入纯精灵截图模式。
 
 ## 使用提示
 

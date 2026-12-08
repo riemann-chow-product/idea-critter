@@ -4,7 +4,7 @@
 
 A tiny desktop companion that turns fleeting thoughts into things that actually ship.
 
-> Current version: **v0.0.4** · Built with Electron for macOS · [Download the latest release](https://github.com/riemann-chow-product/idea-critter/releases/latest)
+> Current version: **v0.0.5** · Built with Electron for macOS · [Download the latest release](https://github.com/riemann-chow-product/idea-critter/releases/latest)
 
 ## Features
 
@@ -36,6 +36,8 @@ npm run dist:mac
 ```
 
 Build output goes to `dist/`.
+
+Want to see the moves without launching Electron? Open `demo/move-demo.html` in a browser — it inlines the real `pet.js` and `pet.css`. Type an idea and click 收进想法池 to trigger the mini move, or use the tier buttons. Add `?shot=1&tier=ultimate` for a clean capture.
 
 ## How to use
 
